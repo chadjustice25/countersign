@@ -1,0 +1,4 @@
+{
+ "verdict": "ERROR",
+ "reason_contains": "--history needs a git checkout"
+}

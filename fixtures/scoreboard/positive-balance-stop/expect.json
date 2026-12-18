@@ -1,0 +1,52 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "PASS scoreboard",
+ "output_contains": [
+  "openrouter:balance: $1.5 read 2026-10-24T10:00:00-07:00",
+  "own reported spend since $0.6, so at most $0.9",
+  "1 metered call(s) reported no cost",
+  "at or below the $1 reserve: no new metered call"
+ ],
+ "json": [
+  [
+   [
+    "pace",
+    "openrouter:balance",
+    "stopped"
+   ],
+   true
+  ],
+  [
+   [
+    "pace",
+    "openrouter:balance",
+    "estimate_usd"
+   ],
+   0.9
+  ],
+  [
+   [
+    "pace",
+    "openrouter:balance",
+    "own_spend_since_usd"
+   ],
+   0.6
+  ],
+  [
+   [
+    "pace",
+    "openrouter:balance",
+    "unreported_metered_calls"
+   ],
+   1
+  ],
+  [
+   [
+    "pace",
+    "openrouter:balance",
+    "stale"
+   ],
+   false
+  ]
+ ]
+}

@@ -1,0 +1,7 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "in 2 file(s): private-term x1",
+ "output_contains": [
+  "error src/a.txt:1: term 1 [private-term]"
+ ]
+}

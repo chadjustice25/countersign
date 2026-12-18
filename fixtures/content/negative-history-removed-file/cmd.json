@@ -1,0 +1,13 @@
+{
+ "argv": [
+  "check",
+  "--history"
+ ],
+ "git": true,
+ "second_commit": {
+  "remove": [
+   "old.txt"
+  ],
+  "message": "remove the old notes"
+ }
+}

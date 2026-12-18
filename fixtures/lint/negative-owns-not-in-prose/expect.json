@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "owns 'test/alpha.test.ts' is not listed in 'You may change'"
+}

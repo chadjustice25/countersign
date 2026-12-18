@@ -1,0 +1,11 @@
+{
+ "argv": [
+  "reading",
+  "--usage",
+  "session=10"
+ ],
+ "env": {
+  "CLAUDECODE": "1",
+  "CLAUDE_EFFORT": "high"
+ }
+}

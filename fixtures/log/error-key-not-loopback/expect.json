@@ -1,0 +1,4 @@
+{
+ "verdict": "ERROR",
+ "reason_contains": "HARNESS_KEY_URL is a test seam and must be a loopback address"
+}

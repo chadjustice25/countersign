@@ -1,0 +1,15 @@
+{
+ "argv": [
+  "check",
+  "--history"
+ ],
+ "git": true,
+ "steps": [
+  {
+   "git": [
+    "branch",
+    "zebrafish-notes"
+   ]
+  }
+ ]
+}

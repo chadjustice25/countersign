@@ -1,0 +1,4 @@
+{
+  "notes": "Harness defaults for content.json (D96 (D8)): the content gate, `harness content check`, which keeps a person's private terms out of a repository other people can read. The terms are themselves private, so they are listed only in a person's ~/.config/harness/content.json, never in this file or a project's: `{\"terms\": [\"...\", {\"term\": \"...\", \"word\": true}]}`. A project may list path patterns here that are not read (`exclude`); a personal layer may not. Check with `harness config check content`; `harness config show content` says how many terms are in effect, never what they are.",
+  "exclude": []
+}

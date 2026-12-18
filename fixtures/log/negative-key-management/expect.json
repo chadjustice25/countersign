@@ -1,0 +1,7 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "management-key",
+ "output_contains": [
+  "the harness never holds one (D68 (2))"
+ ]
+}

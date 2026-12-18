@@ -1,0 +1,1 @@
+{"verdict": "FAIL", "exit": 0, "reason_contains": "send the user a push notification", "notes_contains": "FAIL validate-evidence-log", "mac_contains": "FAIL validate-evidence-log"}

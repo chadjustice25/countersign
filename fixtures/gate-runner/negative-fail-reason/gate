@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+for i in $(seq 1 60); do echo "test output line $i"; done
+echo "FAIL fixture: owned.txt has no tests; add test/owned.test.ts" >&2
+exit 1

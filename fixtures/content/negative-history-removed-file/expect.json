@@ -1,0 +1,31 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "private-term-history x1",
+ "output_contains": [
+  "error history old.txt (blob ",
+  "):2: term 1 [private-term-history]"
+ ],
+ "json": [
+  [
+   [
+    "commits"
+   ],
+   2
+  ],
+  [
+   [
+    "hits",
+    0,
+    "line"
+   ],
+   2
+  ],
+  [
+   [
+    "hits",
+    1
+   ],
+   "<missing>"
+  ]
+ ]
+}

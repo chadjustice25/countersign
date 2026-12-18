@@ -1,0 +1,7 @@
+{
+ "verdict": "ERROR",
+ "reason_contains": "[nothing-read]",
+ "output_contains": [
+  "(2 excluded)"
+ ]
+}

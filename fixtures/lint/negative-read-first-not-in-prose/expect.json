@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "read_first 'src/types.ts' is not in the 'Read first' section"
+}

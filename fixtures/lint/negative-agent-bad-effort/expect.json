@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "effort 'turbo' is not one of the model's"
+}

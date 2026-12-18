@@ -1,0 +1,10 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "1 hit(s) of 1 term(s)",
+ "output_contains": [
+  "error a.txt:2: term 1 [private-term]"
+ ],
+ "output_lacks": [
+  "a.txt:1:"
+ ]
+}

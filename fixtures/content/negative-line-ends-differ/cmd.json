@@ -1,0 +1,13 @@
+{
+ "argv": [
+  "check"
+ ],
+ "git": true,
+ "steps": [
+  {
+   "write": {
+    "a.txt": "zebrafish\r\nok\r\n"
+   }
+  }
+ ]
+}

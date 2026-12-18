@@ -1,0 +1,4 @@
+{
+ "verdict": "ERROR",
+ "reason_contains": "is not under the root [bad-path]"
+}

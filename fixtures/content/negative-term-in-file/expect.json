@@ -1,0 +1,41 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "FAIL content: 1 hit(s) of 1 term(s) in 1 place(s), in 2 file(s): private-term x1",
+ "output_contains": [
+  "error notes.md:3: term 2 [private-term]"
+ ],
+ "json": [
+  [
+   [
+    "hits",
+    0,
+    "term"
+   ],
+   2
+  ],
+  [
+   [
+    "hits",
+    0,
+    "line"
+   ],
+   3
+  ],
+  [
+   [
+    "hits",
+    0,
+    "where"
+   ],
+   "notes.md"
+  ],
+  [
+   [
+    "hits",
+    0,
+    "id"
+   ],
+   "private-term"
+  ]
+ ]
+}

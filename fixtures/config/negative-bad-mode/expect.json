@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "\"loud\" is not one of off, report, enforce"
+}

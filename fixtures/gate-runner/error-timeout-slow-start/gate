@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Stands in for a gate whose start was slower than its timeout: the first run is stopped before
+# it writes its PIDs. The marker sits beside the gate, outside the worktree. The second run is
+# error-timeout's gate: a child in the background holds the output pipe.
+marker="$(dirname "$0")/started-once"
+if [ ! -e "$marker" ]; then : > "$marker"; sleep 30; fi
+sleep 30 &
+echo $! > pids.txt
+sleep 30
+echo "PASS fixture: never reached"

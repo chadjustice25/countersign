@@ -1,0 +1,9 @@
+{
+ "providers": {
+  "openrouter": {
+   "spend": {
+    "limit_usd": 5
+   }
+  }
+ }
+}

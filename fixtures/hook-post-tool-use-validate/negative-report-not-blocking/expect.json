@@ -1,0 +1,1 @@
+{"verdict": "FAIL", "exit": 0, "reason_contains": "harness report note (not blocking)", "notes_contains": "FAIL validate-evidence-log"}

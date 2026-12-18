@@ -1,0 +1,13 @@
+{
+ "models": {
+  "opus-pinned": {
+   "provider": "anthropic",
+   "id": "claude-opus-5-5",
+   "efforts": [
+    "high"
+   ],
+   "status": "active",
+   "choose": "policy"
+  }
+ }
+}

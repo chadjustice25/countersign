@@ -1,0 +1,1 @@
+{"verdict": "PASS", "reason_contains": "1 removed", "files": {".claude/agents/harness-retired-lane.md": null, ".claude/agents/my-agent.md": "hand-written", ".claude/agents/harness-sonnet-medium.md": "model: claude-sonnet-5-5"}}

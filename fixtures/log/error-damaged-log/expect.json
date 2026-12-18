@@ -1,0 +1,1 @@
+{"verdict": "ERROR", "reason_contains": "2026-10-24_Alex_abcdef12.jsonl line 2 is not valid JSON; the log is damaged, so nothing is appended to it", "output_lacks": ["BROKEN"]}

@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "parallel_safe must be true or false"
+}

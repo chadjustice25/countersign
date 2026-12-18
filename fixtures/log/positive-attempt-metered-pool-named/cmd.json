@@ -1,0 +1,44 @@
+{
+ "argv": [
+  "attempt",
+  "--gate-json",
+  "@@CASE@@/gate.json",
+  "--attempt",
+  "1",
+  "--engine",
+  "claude-code-agent",
+  "--outcome",
+  "retry",
+  "--usage-source",
+  "completion_report",
+  "--total-tokens",
+  "41000",
+  "--tool-uses",
+  "37",
+  "--model-reported",
+  "claude-opus-5-5",
+  "--cost-basis",
+  "metered",
+  "--spend-usd",
+  "0.5",
+  "--provider",
+  "anthropic-api"
+ ],
+ "personal": {
+  "registry.json": {
+   "providers": {
+    "anthropic": {
+     "enabled": true,
+     "plan": "max",
+     "at_limit": "stop"
+    },
+    "anthropic-api": {
+     "enabled": true,
+     "balance": {
+      "reserve_usd": 5
+     }
+    }
+   }
+  }
+ }
+}

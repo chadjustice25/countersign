@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "owns entry '../outside.ts' must be a repo-relative path"
+}

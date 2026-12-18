@@ -1,0 +1,7 @@
+{
+ "verdict": "ERROR",
+ "output_contains": [
+  "ERROR config: project gate.json",
+  "[layer-link]"
+ ]
+}

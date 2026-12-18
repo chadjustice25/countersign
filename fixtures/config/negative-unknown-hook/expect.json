@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "no hook named 'pre-spawn'"
+}

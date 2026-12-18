@@ -1,0 +1,7 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "PASS scoreboard",
+ "output_contains": [
+  "openrouter:balance: no balance reading for openrouter; a metered call needs the person's go"
+ ]
+}

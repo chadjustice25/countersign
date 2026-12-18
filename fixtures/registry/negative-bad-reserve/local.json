@@ -1,0 +1,10 @@
+{
+ "providers": {
+  "openrouter": {
+   "enabled": true,
+   "balance": {
+    "reserve_usd": -1
+   }
+  }
+ }
+}

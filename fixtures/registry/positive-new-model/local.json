@@ -1,0 +1,15 @@
+{
+ "providers": {
+  "openai": {
+   "enabled": true
+  }
+ },
+ "lanes": {
+  "codex-default": {
+   "engine": "codex-cli",
+   "model": "gpt-6-astra",
+   "effort": null,
+   "use_for": "fixture"
+  }
+ }
+}

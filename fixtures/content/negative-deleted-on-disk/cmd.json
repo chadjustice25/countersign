@@ -1,0 +1,13 @@
+{
+ "argv": [
+  "check"
+ ],
+ "git": true,
+ "steps": [
+  {
+   "remove": [
+    "a.txt"
+   ]
+  }
+ ]
+}

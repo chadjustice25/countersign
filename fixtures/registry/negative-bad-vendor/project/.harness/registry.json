@@ -1,0 +1,7 @@
+{
+ "models": {
+  "claude-sonnet-4-6": {
+   "vendor": "Anthropic Inc"
+  }
+ }
+}

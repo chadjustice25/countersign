@@ -1,0 +1,1 @@
+{"verdict": "ERROR", "exit": 0, "reason_contains": "notify must be a list drawn from file, mac, push", "notes_contains": "ERROR hook-post-tool-use-validate"}

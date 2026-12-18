@@ -1,0 +1,15 @@
+{
+ "argv": [
+  "end",
+  "--usage",
+  "session=20",
+  "--usage",
+  "weekly=33",
+  "--deliverable",
+  "harness/x.py",
+  "--deliverable",
+  "docs/y.md",
+  "--concurrent",
+  "none known"
+ ]
+}

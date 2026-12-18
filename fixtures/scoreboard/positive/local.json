@@ -1,0 +1,30 @@
+{
+ "providers": {
+  "anthropic": {
+   "pace": {
+    "windows": {
+     "weekly": {
+      "reset": {
+       "weekday": "friday",
+       "time": "11:00",
+       "zone": "America/Los_Angeles"
+      }
+     }
+    }
+   }
+  },
+  "google": {
+   "pace": {
+    "windows": {
+     "weekly": {
+      "reset": {
+       "weekday": "friday",
+       "time": "12:00",
+       "zone": "America/Los_Angeles"
+      }
+     }
+    }
+   }
+  }
+ }
+}

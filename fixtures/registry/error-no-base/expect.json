@@ -1,0 +1,4 @@
+{
+ "verdict": "ERROR",
+ "reason_contains": "no harness registry.json at"
+}

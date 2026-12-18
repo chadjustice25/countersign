@@ -1,0 +1,21 @@
+{
+ "models": {
+  "sonnet-next": {
+   "provider": "anthropic",
+   "id": "claude-sonnet-5-6",
+   "efforts": [
+    "high"
+   ],
+   "status": "active",
+   "choose": "policy"
+  }
+ },
+ "lanes": {
+  "next-high": {
+   "engine": "claude-code-agent",
+   "model": "sonnet-next",
+   "effort": "high",
+   "use_for": "fixture"
+  }
+ }
+}

@@ -1,0 +1,16 @@
+{
+ "argv": [
+  "check"
+ ],
+ "git": true,
+ "steps": [
+  {
+   "git": [
+    "update-index",
+    "--add",
+    "--cacheinfo",
+    "160000,1111111111111111111111111111111111111111,vendor/lib"
+   ]
+  }
+ ]
+}

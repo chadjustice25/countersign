@@ -1,0 +1,26 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "PASS scoreboard",
+ "output_contains": [
+  "$0 of $0.5 left (resets daily); used today $0.5",
+  "the key's cap was spent when read: the provider refuses calls until it resets"
+ ],
+ "json": [
+  [
+   [
+    "pace",
+    "openrouter:key",
+    "cap_spent"
+   ],
+   true
+  ],
+  [
+   [
+    "pace",
+    "openrouter:key",
+    "stopped"
+   ],
+   false
+  ]
+ ]
+}

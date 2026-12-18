@@ -1,0 +1,1 @@
+{"verdict": "FAIL", "reason_contains": "pct-range: $.plan_usage[0].pct"}

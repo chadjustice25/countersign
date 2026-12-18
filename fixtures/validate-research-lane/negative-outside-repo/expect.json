@@ -1,0 +1,1 @@
+{"verdict": "FAIL", "reason_contains": "outside-repo: $.sources[0].url"}

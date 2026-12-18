@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+echo "ERROR: usage: pytest [options] [file_or_dir]" >&2
+echo "pytest: error: unrecognized arguments: --bogus" >&2
+exit 4

@@ -1,0 +1,7 @@
+{
+ "verdict": "ERROR",
+ "reason_contains": "[bad-path]",
+ "output_contains": [
+  "is a link"
+ ]
+}

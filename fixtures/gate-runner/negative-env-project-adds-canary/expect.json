@@ -1,0 +1,1 @@
+{"verdict": "FAIL", "reason_contains": "the canary reached the gate (value 16 chars)", "environ": {"RV_CANARY_TOKEN": "rv-canary-5f3a9c", "RV_OPTED_IN": "opted-in-value"}, "output_lacks": ["rv-canary-5f3a9c"]}

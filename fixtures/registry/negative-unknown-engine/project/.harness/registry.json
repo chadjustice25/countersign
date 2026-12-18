@@ -1,0 +1,10 @@
+{
+ "lanes": {
+  "x": {
+   "engine": "warp-drive",
+   "model": "claude-opus-5-5",
+   "effort": "high",
+   "use_for": "fixture"
+  }
+ }
+}

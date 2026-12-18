@@ -1,0 +1,1 @@
+{"verdict": "PASS", "reason_contains": "0 errors", "output_contains": ["model claude-test-unverified is unverified: check its ID, efforts and prices against the vendor's own documentation and mark it active first (D86)"]}

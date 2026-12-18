@@ -1,0 +1,150 @@
+[
+ {
+  "id": "sample-mapgen",
+  "name": "Sample Mapgen",
+  "url": "https://example.org/",
+  "repo_url": "https://github.com/example/mapgen",
+  "category": "oss_generator",
+  "tier": "full",
+  "summary": "A fixture record.",
+  "facts": {
+   "author": "Example",
+   "status": {
+    "state": "active",
+    "last_release": "2026-10-01",
+    "last_commit": null,
+    "active_since_2026_08_23": true,
+    "evidence": "Release page."
+   },
+   "license": {
+    "code": "MIT",
+    "output_terms": "User owns output.",
+    "borrowability": "permissive",
+    "restrictions_summary": "Keep the notice.",
+    "borrowing_notes": "Embed or port."
+   },
+   "platforms": [
+    "web"
+   ],
+   "stack": "TypeScript",
+   "price": "free",
+   "open_source": true,
+   "io_formats": {
+    "import": [],
+    "export": [
+     "GeoJSON"
+    ]
+   },
+   "automation": {
+    "cli": true,
+    "api": null,
+    "headless": true,
+    "scripting": null
+   },
+   "seeded_deterministic": true,
+   "geometry": "sphere",
+   "scale": "world",
+   "community": {
+    "size": "small",
+    "signals": "none"
+   }
+  },
+  "scores": {
+   "terrain": {
+    "score": 0,
+    "confidence": "medium",
+    "evidence": "Docs describe feature level 0.",
+    "source_urls": [
+     "docs/research/site-sources.md"
+    ]
+   },
+   "hydrology": {
+    "score": 1,
+    "confidence": "medium",
+    "evidence": "Docs describe feature level 1.",
+    "source_urls": [
+     "https://example.org/docs"
+    ]
+   },
+   "climate": {
+    "score": 2,
+    "confidence": "medium",
+    "evidence": "Docs describe feature level 2.",
+    "source_urls": [
+     "https://example.org/docs"
+    ]
+   },
+   "gis": {
+    "score": 3,
+    "confidence": "medium",
+    "evidence": "Docs describe feature level 3.",
+    "source_urls": [
+     "https://example.org/docs"
+    ]
+   },
+   "human": {
+    "score": 4,
+    "confidence": "medium",
+    "evidence": "Docs describe feature level 4.",
+    "source_urls": [
+     "https://example.org/docs"
+    ]
+   },
+   "integrability": {
+    "score": 5,
+    "confidence": "medium",
+    "evidence": "Docs describe feature level 5.",
+    "source_urls": [
+     "https://example.org/docs"
+    ]
+   },
+   "game_map": {
+    "score": 0,
+    "confidence": "medium",
+    "evidence": "Docs describe feature level 0.",
+    "source_urls": [
+     "https://example.org/docs"
+    ]
+   },
+   "worldbuilding_ai": {
+    "score": 1,
+    "confidence": "medium",
+    "evidence": "Docs describe feature level 1.",
+    "source_urls": [
+     "https://example.org/docs"
+    ]
+   },
+   "output_quality": {
+    "score": 2,
+    "confidence": "medium",
+    "evidence": "Docs describe feature level 2.",
+    "source_urls": [
+     "https://example.org/docs"
+    ]
+   },
+   "community": {
+    "score": 3,
+    "confidence": "medium",
+    "evidence": "Docs describe feature level 3.",
+    "source_urls": [
+     "https://example.org/docs"
+    ]
+   }
+  },
+  "lessons": {
+   "complaints": [],
+   "failure_modes": [],
+   "abandonment_reason": null,
+   "postmortem_urls": []
+  },
+  "techniques": [],
+  "sources": [
+   {
+    "url": "https://example.org/docs",
+    "retrieved": "2026-10-23",
+    "note": "docs"
+   }
+  ],
+  "not_verified": []
+ }
+]

@@ -1,0 +1,7 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "unpaced-provider",
+ "output_contains": [
+  "providers.local-llm: an enabled provider says how it is paced"
+ ]
+}

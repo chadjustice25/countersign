@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "routing.lane \"turbo\" is not a registry lane"
+}

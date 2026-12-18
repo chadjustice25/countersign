@@ -1,0 +1,25 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "PASS scoreboard",
+ "output_contains": [
+  "the reading is 9.5 days old (over 7): unknown; a metered call needs the person's go"
+ ],
+ "json": [
+  [
+   [
+    "pace",
+    "openrouter:balance",
+    "stopped"
+   ],
+   null
+  ],
+  [
+   [
+    "pace",
+    "openrouter:balance",
+    "stale"
+   ],
+   true
+  ]
+ ]
+}

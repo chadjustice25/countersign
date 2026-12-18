@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "id '001-alpha' is used by 2 specs"
+}

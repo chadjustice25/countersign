@@ -1,0 +1,15 @@
+{
+ "argv": [
+  "check",
+  "--history"
+ ],
+ "git": true,
+ "second_commit": {
+  "remove": [
+   "zebrafish/a/one.txt",
+   "zebrafish/a/two.txt",
+   "zebrafish/b.txt"
+  ],
+  "message": "remove the folder"
+ }
+}

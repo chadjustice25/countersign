@@ -1,0 +1,14 @@
+{
+ "models": {
+  "claude-fable-5-1": null,
+  "fable-again": {
+   "id": "claude-fable-5-1",
+   "provider": "anthropic",
+   "efforts": [
+    "high"
+   ],
+   "status": "active",
+   "choose": "policy"
+  }
+ }
+}

@@ -1,0 +1,38 @@
+{
+ "models": {
+  "claude-sonnet-6-0": {
+   "provider": "anthropic",
+   "alias": "sonnet",
+   "efforts": [
+    "low",
+    "medium",
+    "high",
+    "xhigh",
+    "max"
+   ],
+   "status": "active",
+   "choose": "policy"
+  }
+ },
+ "lanes": {
+  "sonnet-medium": {
+   "model": "claude-sonnet-6-0"
+  },
+  "sonnet6-xhigh": {
+   "engine": "claude-code-agent",
+   "model": "claude-sonnet-6-0",
+   "effort": "xhigh",
+   "use_for": "fixture"
+  },
+  "mine": {
+   "engine": "claude-code-agent",
+   "model": "claude-haiku-5-5",
+   "effort": "low",
+   "use_for": "fixture",
+   "prompt": "prompts/mine.md",
+   "agent": {
+    "tools": "Read, Grep"
+   }
+  }
+ }
+}

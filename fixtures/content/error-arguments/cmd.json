@@ -1,0 +1,9 @@
+{
+ "argv": [
+  "check",
+  "--about-wombat-works"
+ ],
+ "never_printed": [
+  "wombat-works"
+ ]
+}

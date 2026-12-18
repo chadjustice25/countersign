@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "routing, when present, must be an object"
+}

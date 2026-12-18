@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Proves the runner's invocation contract (CONTRACTS.md §2.1) before passing.
+set -u
+fail() { echo "FAIL fixture: $*" >&2; exit 1; }
+[ -f marker.txt ] || fail "cwd is not the worktree: $(pwd)"
+[ "${HARNESS_TASK_ID:-}" = "000-fixture" ] || fail "HARNESS_TASK_ID is '${HARNESS_TASK_ID:-}'"
+case "${HARNESS_SPEC:-}" in /*) [ -f "$HARNESS_SPEC" ] || fail "HARNESS_SPEC does not exist";; *) fail "HARNESS_SPEC not absolute";; esac
+[ "${HARNESS_OWNED:-}" = "owned.txt" ] || fail "HARNESS_OWNED is '${HARNESS_OWNED:-}'"
+[ -d "${HARNESS_EXPORT_DIR:-/nonexistent}" ] || fail "HARNESS_EXPORT_DIR missing"
+[ /dev/fd/0 -ef /dev/null ] || fail "stdin is not /dev/null"
+echo "checked: cwd, HARNESS_TASK_ID, HARNESS_SPEC, HARNESS_OWNED, HARNESS_EXPORT_DIR, stdin"
+echo "PASS fixture: cwd, 4 HARNESS_ variables and closed stdin verified"

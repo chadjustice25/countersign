@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "a personal layer may not lower hooks.post-tool-use-validate.mode (report -> off)"
+}

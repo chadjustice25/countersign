@@ -1,0 +1,1 @@
+{"verdict": "FAIL", "reason_contains": "case-mismatch: $.sources[0].url: cited docs/research/Site-Sources.md, the repo has docs/research/site-sources.md"}

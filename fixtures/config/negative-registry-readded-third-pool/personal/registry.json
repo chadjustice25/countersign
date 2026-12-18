@@ -1,0 +1,13 @@
+{
+ "models": {
+  "opus-elsewhere": {
+   "id": "claude-opus-5-5",
+   "provider": "openrouter",
+   "efforts": [
+    "high"
+   ],
+   "status": "active",
+   "choose": "policy"
+  }
+ }
+}

@@ -1,0 +1,1 @@
+{"argv": ["@@PROJECT@@/docs/tasks/001-alpha.md", "@@PROJECT@@/docs/tasks/002-bravo.md", "--parallel"]}

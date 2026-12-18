@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "agent-no-model x1"
+}

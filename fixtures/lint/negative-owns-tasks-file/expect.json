@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "owns 'docs/tasks/README.md' could cover a spec: specs live in docs/tasks/"
+}

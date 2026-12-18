@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "owns 'docs/' covers the spec docs/tasks/002-bravo.md (D54)"
+}

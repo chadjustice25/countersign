@@ -1,0 +1,10 @@
+{
+ "lanes": {
+  "x": {
+   "engine": "claude-code-agent",
+   "model": "claude-opus-5-5",
+   "effort": "ultra",
+   "use_for": "fixture"
+  }
+ }
+}

@@ -1,0 +1,7 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "personal-loosens x1",
+ "output_contains": [
+  "may not change the provider of claude-opus-5-5"
+ ]
+}

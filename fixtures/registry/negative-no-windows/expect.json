@@ -1,0 +1,7 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "bad-pace",
+ "output_contains": [
+  "needs windows: an object of named windows (D67)"
+ ]
+}

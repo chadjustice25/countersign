@@ -1,0 +1,9 @@
+{
+ "hooks": {
+  "post-tool-use-validate": {
+   "notify": [
+    "slack"
+   ]
+  }
+ }
+}

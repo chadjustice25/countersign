@@ -1,0 +1,7 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "appended override",
+ "record": {
+  "expires_at": "2026-10-24T23:30:00-07:00"
+ }
+}

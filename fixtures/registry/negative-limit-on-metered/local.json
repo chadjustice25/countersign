@@ -1,0 +1,8 @@
+{
+ "providers": {
+  "openrouter": {
+   "enabled": true,
+   "at_limit": "stop"
+  }
+ }
+}

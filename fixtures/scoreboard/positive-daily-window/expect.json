@@ -1,0 +1,34 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "PASS scoreboard",
+ "output_contains": [
+  "google:daily: 70% read 2026-10-23T12:00:00-07:00 (32 h ago); line 60% at 0.5 days since reset: OVER",
+  "a daily reset has passed since, so this reading is stale"
+ ],
+ "json": [
+  [
+   [
+    "pace",
+    "google:daily",
+    "line"
+   ],
+   60.0
+  ],
+  [
+   [
+    "pace",
+    "google:daily",
+    "over"
+   ],
+   true
+  ],
+  [
+   [
+    "pace",
+    "google:daily",
+    "fan_out_stopped"
+   ],
+   "<missing>"
+  ]
+ ]
+}

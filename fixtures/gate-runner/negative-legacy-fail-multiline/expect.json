@@ -1,0 +1,1 @@
+{"verdict": "FAIL", "reason_contains": "FAIL fixture: touched unowned files: src/other.ts", "detail_lines": 1}

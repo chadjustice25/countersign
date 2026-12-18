@@ -1,0 +1,33 @@
+{
+ "argv": [
+  "start",
+  "--model",
+  "mystery-model",
+  "--goal",
+  "fixture goal",
+  "--usage",
+  "weekly=30"
+ ],
+ "env": {
+  "CLAUDECODE": "1",
+  "CLAUDE_EFFORT": "high"
+ },
+ "identity": {
+  "actor": "Alex",
+  "machine": "dev-host"
+ },
+ "personal": {
+  "registry.json": {
+   "providers": {
+    "anthropic": {
+     "enabled": true,
+     "plan": "max"
+    },
+    "google": {
+     "enabled": true,
+     "plan": "pro"
+    }
+   }
+  }
+ }
+}

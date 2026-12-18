@@ -1,0 +1,31 @@
+{
+ "argv": [
+  "check"
+ ],
+ "git": true,
+ "steps": [
+  {
+   "write": {
+    "a.txt": "one\nzebrafish\n"
+   }
+  },
+  {
+   "git": [
+    "add",
+    "a.txt"
+   ]
+  },
+  {
+   "write": {
+    "a.txt": "clean\n"
+   }
+  }
+ ],
+ "env": {
+  "GIT_DIR": "<tmp>/nowhere/.git",
+  "GIT_INDEX_FILE": "<tmp>/nowhere/index",
+  "GIT_WORK_TREE": "<tmp>/nowhere",
+  "GIT_NAMESPACE": "nowhere",
+  "GIT_GLOB_PATHSPECS": "1"
+ }
+}

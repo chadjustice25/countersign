@@ -1,0 +1,13 @@
+{
+ "providers": {
+  "google": {
+   "pace": {
+    "windows": {
+     "monthly": {
+      "kind": "monthly"
+     }
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,13 @@
+{
+ "providers": {
+  "google": {
+   "pace": {
+    "windows": {
+     "session": {
+      "hours": null
+     }
+    }
+   }
+  }
+ }
+}

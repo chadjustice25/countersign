@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "budget.max_budget_usd must be a number above 0"
+}

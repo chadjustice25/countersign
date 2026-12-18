@@ -1,0 +1,11 @@
+{
+ "providers": {
+  "local-llm": {
+   "label": "a local model",
+   "billing": "plan",
+   "enabled": true,
+   "unpaced": "runs on this machine; no meter",
+   "at_limit": "stop"
+  }
+ }
+}

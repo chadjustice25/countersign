@@ -1,0 +1,7 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "bad-price",
+ "output_contains": [
+  "models.z-ai/glm-5.2.price_checked: the date the price was checked, YYYY-MM-DD"
+ ]
+}

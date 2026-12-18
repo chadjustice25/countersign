@@ -1,0 +1,7 @@
+{
+ "verdict": "ERROR",
+ "reason_contains": "[no-terms]",
+ "output_contains": [
+  "$HARNESS_CONFIG_HOME/content.json"
+ ]
+}

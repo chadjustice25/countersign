@@ -1,0 +1,10 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "private-term-path x2",
+ "output_contains": [
+  "error <term 1>.txt: term 2 [private-term-path]"
+ ],
+ "output_lacks": [
+  "<term 2>"
+ ]
+}

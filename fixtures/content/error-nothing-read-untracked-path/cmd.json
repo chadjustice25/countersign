@@ -1,0 +1,10 @@
+{
+ "argv": [
+  "check",
+  "notes.txt"
+ ],
+ "git": true,
+ "untracked": {
+  "notes.txt": "zebrafish\n"
+ }
+}

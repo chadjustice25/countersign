@@ -1,0 +1,4 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "advisory mode (D59): 1 error(s) not enforced: bad-family x1"
+}

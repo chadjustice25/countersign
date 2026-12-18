@@ -1,0 +1,1 @@
+{"verdict": "PASS", "reason_contains": "appended attempt", "record": {"task_id": "001-syncer", "attempt": 1, "outcome": "retry", "same_error_as_previous": null, "gate": {"verdict": "FAIL", "reason": "2 of 14 tests failed: syncer retries", "duration_ms": 900, "name": "unit"}, "usage": {"source": "completion_report", "total_tokens": 41000, "tool_uses": 37, "input_tokens": null}}}

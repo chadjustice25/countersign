@@ -1,0 +1,28 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "PASS scoreboard",
+ "output_contains": [
+  "at or over 85%: no new fan-out; past here the plan spills to openrouter: metered spend, each use needs a yes (D83, D6)"
+ ],
+ "output_lacks": [
+  "anthropic:session: 80% read 2026-10-24T14:00:00-07:00 (6 h ago); resets 2026-10-24T16:00:00-07:00; that reset has passed, so this reading is stale; past here"
+ ],
+ "json": [
+  [
+   [
+    "pace",
+    "google:session",
+    "spills_to"
+   ],
+   "openrouter"
+  ],
+  [
+   [
+    "pace",
+    "google:session",
+    "fan_out_stopped"
+   ],
+   true
+  ]
+ ]
+}

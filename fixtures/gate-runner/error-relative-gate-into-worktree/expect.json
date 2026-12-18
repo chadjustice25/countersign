@@ -1,0 +1,1 @@
+{"verdict": "ERROR", "reason_contains": "is inside the worktree; a worker that can edit its own gate has no gate"}

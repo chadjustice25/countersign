@@ -1,0 +1,17 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "PASS scoreboard",
+ "output_contains": [
+  "no reserve_usd set for openrouter (personal layer)"
+ ],
+ "json": [
+  [
+   [
+    "pace",
+    "openrouter:balance",
+    "stopped"
+   ],
+   null
+  ]
+ ]
+}

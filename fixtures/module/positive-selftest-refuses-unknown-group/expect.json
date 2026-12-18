@@ -1,0 +1,4 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "PASS module: the selftest refuses a group it does not have"
+}

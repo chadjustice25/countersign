@@ -1,0 +1,41 @@
+{
+ "argv": [
+  "start",
+  "--model",
+  "claude-opus-5-5",
+  "--goal",
+  "fixture goal",
+  "--usage",
+  "session=5",
+  "--usage",
+  "weekly=30",
+  "--usage",
+  "google:weekly=15",
+  "--usage",
+  "google/ultra:session=1"
+ ],
+ "env": {
+  "CLAUDECODE": "1",
+  "CLAUDE_EFFORT": "high"
+ },
+ "identity": {
+  "actor": "Alex",
+  "machine": "dev-host"
+ },
+ "personal": {
+  "registry.json": {
+   "providers": {
+    "anthropic": {
+     "enabled": true,
+     "plan": "max",
+     "at_limit": "stop"
+    },
+    "google": {
+     "enabled": true,
+     "plan": "pro",
+     "at_limit": "stop"
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,4 @@
+{
+ "verdict": "ERROR",
+ "reason_contains": "--key anthropic: no key for provider anthropic in the registry"
+}

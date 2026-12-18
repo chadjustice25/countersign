@@ -1,0 +1,1 @@
+{"verdict": "ERROR", "reason_contains": "gate config: error output.max_bytes: must be a whole number of bytes, at least 4096 [bad-max-bytes]"}

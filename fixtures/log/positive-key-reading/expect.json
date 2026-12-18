@@ -1,0 +1,33 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "appended usage_reading",
+ "requests": [
+  "/api/v1/key"
+ ],
+ "keychain_argv": [
+  "find-generic-password",
+  "-s",
+  "harness-openrouter",
+  "-a",
+  "harness",
+  "-w"
+ ],
+ "record": {
+  "record_type": "usage_reading",
+  "plan_usage": [],
+  "balances": [],
+  "keys": [
+   {
+    "provider": "openrouter",
+    "source": "api_response",
+    "limit_usd": 0.5,
+    "limit_remaining_usd": 0.42,
+    "limit_reset": "daily",
+    "usage_usd": 1.23,
+    "usage_daily_usd": 0.08,
+    "expires_at": "2027-01-22T00:00:00+00:00",
+    "is_management_key": false
+   }
+  ]
+ }
+}

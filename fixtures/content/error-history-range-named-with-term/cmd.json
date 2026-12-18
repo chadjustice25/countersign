@@ -1,0 +1,8 @@
+{
+ "argv": [
+  "check",
+  "--history",
+  "--range=no-zebrafish"
+ ],
+ "git": true
+}

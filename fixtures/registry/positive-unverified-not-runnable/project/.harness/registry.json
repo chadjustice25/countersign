@@ -1,0 +1,20 @@
+{
+ "models": {
+  "claude-test-unverified": {
+   "provider": "anthropic",
+   "efforts": [
+    "high"
+   ],
+   "status": "unverified",
+   "choose": "policy"
+  }
+ },
+ "lanes": {
+  "test-unverified": {
+   "engine": "claude-code-agent",
+   "model": "claude-test-unverified",
+   "effort": "high",
+   "use_for": "a control for D86"
+  }
+ }
+}

@@ -1,0 +1,1 @@
+{"verdict": "FAIL", "reason_contains": "bad-ts x1", "output_contains": ["\"2026-10-24T09:00:00-07:00\\n\" is not ISO 8601 with offset"]}

@@ -1,0 +1,4 @@
+{
+ "verdict": "ERROR",
+ "reason_contains": "no config named 'nope'; known: content, gate, lint, project, registry"
+}

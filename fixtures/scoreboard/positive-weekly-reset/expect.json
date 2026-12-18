@@ -1,0 +1,1 @@
+{"verdict": "PASS", "reason_contains": "PASS scoreboard", "output_contains": ["anthropic/max:weekly: 95 -> 4  change unknown (a weekly reset passed during the session)", "a weekly reset has passed since, so this reading is stale", "anthropic/max:session: 40 -> 30  change unknown (the meter reset during the session)"]}

@@ -1,0 +1,32 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "PASS config: content ok",
+ "output_contains": [
+  "terms = <2 value(s), not shown>  [personal]",
+  "personal layer: applied"
+ ],
+ "output_lacks": [
+  "zebrafish",
+  "quokka"
+ ],
+ "json": [
+  [
+   [
+    "configs",
+    "content",
+    "values",
+    "terms"
+   ],
+   "<2 value(s), not shown>"
+  ],
+  [
+   [
+    "configs",
+    "content",
+    "sources",
+    "terms"
+   ],
+   "personal"
+  ]
+ ]
+}

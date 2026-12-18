@@ -1,0 +1,7 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "bad-pace",
+ "output_contains": [
+  "a budget per period is designed, not built (D66)"
+ ]
+}

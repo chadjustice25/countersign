@@ -1,0 +1,7 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "bad-pace",
+ "output_contains": [
+  "providers.openrouter.balance.reserve_usd: dollars, 0 or more"
+ ]
+}

@@ -1,0 +1,7 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "PASS config: content ok; gate ok; lint ok; project ok; registry ok",
+ "output_lacks": [
+  "price-stale"
+ ]
+}

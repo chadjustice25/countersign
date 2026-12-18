@@ -1,0 +1,7 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "private-term-history x1",
+ "output_contains": [
+  "error ref refs/heads/<term 1>-notes: term 1 [private-term-history]"
+ ]
+}

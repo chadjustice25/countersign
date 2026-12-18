@@ -1,0 +1,4 @@
+{
+ "verdict": "ERROR",
+ "reason_contains": "git rev-list failed for the range"
+}

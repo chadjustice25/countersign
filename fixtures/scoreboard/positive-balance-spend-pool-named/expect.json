@@ -1,0 +1,33 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "PASS scoreboard",
+ "output_contains": [
+  "at or below the $5 reserve: no new metered call"
+ ],
+ "json": [
+  [
+   [
+    "pace",
+    "anthropic-api:balance",
+    "stopped"
+   ],
+   true
+  ],
+  [
+   [
+    "pace",
+    "anthropic-api:balance",
+    "own_spend_since_usd"
+   ],
+   9.0
+  ],
+  [
+   [
+    "pace",
+    "anthropic-api:balance",
+    "unattributed_metered_attempts"
+   ],
+   0
+  ]
+ ]
+}

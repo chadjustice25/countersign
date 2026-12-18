@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "model 'inherit' is an alias"
+}

@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "no '## Known gaps' section"
+}

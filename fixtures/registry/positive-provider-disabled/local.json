@@ -1,0 +1,10 @@
+{
+ "providers": {
+  "anthropic": {
+   "enabled": false
+  },
+  "openrouter": {
+   "enabled": false
+  }
+ }
+}

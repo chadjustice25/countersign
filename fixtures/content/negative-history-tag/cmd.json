@@ -1,0 +1,8 @@
+{
+ "argv": [
+  "check",
+  "--history"
+ ],
+ "git": true,
+ "tag_message": "First release, from the zebrafish tree"
+}

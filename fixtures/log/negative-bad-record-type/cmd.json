@@ -1,0 +1,6 @@
+{
+ "argv": [
+  "append"
+ ],
+ "stdin": "{\"record_type\": \"telemetry\"}"
+}

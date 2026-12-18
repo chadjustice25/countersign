@@ -1,0 +1,8 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "4 written, 0 removed",
+ "files": {
+  ".claude/agents/harness-my-lane.md": null,
+  ".claude/agents/harness-haiku-low.md": "model: claude-haiku-5-5"
+ }
+}

@@ -1,0 +1,24 @@
+{
+ "argv": [
+  "check"
+ ],
+ "git": true,
+ "steps": [
+  {
+   "write": {
+    "a.txt": "one\nzebrafish\n"
+   }
+  },
+  {
+   "git": [
+    "add",
+    "a.txt"
+   ]
+  },
+  {
+   "write": {
+    "a.txt": "clean\n"
+   }
+  }
+ ]
+}

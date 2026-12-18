@@ -1,0 +1,7 @@
+{
+ "models": {
+  "claude-haiku-5-5": {
+   "status": "retired"
+  }
+ }
+}

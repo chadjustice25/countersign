@@ -1,0 +1,25 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "a personal layer may not lower hooks.post-tool-use-validate.mode (enforce -> report)",
+ "json": [
+  [
+   [
+    "configs",
+    "project",
+    "personal_applied"
+   ],
+   false
+  ],
+  [
+   [
+    "configs",
+    "project",
+    "values",
+    "hooks",
+    "post-tool-use-validate",
+    "mode"
+   ],
+   "enforce"
+  ]
+ ]
+}

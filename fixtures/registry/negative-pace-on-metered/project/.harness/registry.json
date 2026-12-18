@@ -1,0 +1,14 @@
+{
+ "providers": {
+  "openrouter": {
+   "balance": null,
+   "pace": {
+    "windows": {
+     "weekly": {
+      "kind": "weekly"
+     }
+    }
+   }
+  }
+ }
+}

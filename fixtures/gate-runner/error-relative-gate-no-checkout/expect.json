@@ -1,0 +1,1 @@
+{"verdict": "ERROR", "reason_contains": "gate.argv[0] 'checks/gate.sh' is relative, and the spec is not in a git checkout to resolve it against (D53"}

@@ -1,0 +1,7 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "private-term x1",
+ "output_contains": [
+  "error big.txt:20001: term 1 [private-term]"
+ ]
+}

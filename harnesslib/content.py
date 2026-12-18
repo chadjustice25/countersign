@@ -1,0 +1,656 @@
+"""`harness content check [<path> ...] [--history] [--range <range>] [--json]`: private terms kept out of a repository (D96 (D8)).
+
+A person keeps a list of terms that must not appear in a repository other people can read: an
+account name, a home path, the name of a private project. The list is itself the private
+information, so it lives only in the personal layer, `~/.config/harness/content.json` (or
+HARNESS_CONFIG_HOME), which is never committed. This command looks for the terms and says where
+each was found by file, line and the term's number in that list. It never prints a term: where a
+path holds one, the path is printed with `<term N>` in its place, and where terms overlap or touch
+there, all of them are covered by one mark. A character that is not printable is written as an
+escape. No message names this machine's path to a layer: a home folder may itself be private.
+
+`content.json`, in the three layers of `harness config`:
+  terms    personal layer only. A list; each item is a string, or {"term": "...", "word": true,
+           "case_sensitive": true}. A term matches anywhere in a line, in any letter case; `word`
+           asks that no ASCII letter, digit or underscore touch it on either side; `case_sensitive`
+           asks for the exact case. At least 3 characters, no space at an end, no line break.
+           Numbered from 1 in the order written.
+  exclude  harness and project layers only. A list of path patterns (as fnmatch, on the path from
+           the root with `/`; `*` crosses folders) that are not read. A personal layer cannot
+           add one: skipping a file is a project change, made in a commit that is reviewed.
+  notes    free text. `harness config show content` prints neither the terms nor the notes.
+
+What is read, in a git checkout: every file git tracks under the root (or under the paths given),
+binary files included, as it is staged, which is what the next commit will hold; and, where the
+file on disk differs from that (a change not yet staged, or a filter), as it is on disk too. The
+staged form is then reported as `<path> (staged)`, or `<path> (staged, not on disk)` when the file
+is gone from disk or its folder has become a link. A tracked link is read as the path it points
+at, not followed. Each file's own path is read as well. Files git does not track are not read. A
+root that is not a git checkout is walked instead (`.git` folders skipped; a link to a folder is
+read as a link). A path given is taken from the current directory and must be under the root, with
+no link among the folders on the way to it. git is run on the repository at the root, whatever
+GIT_DIR and the like say. A submodule is another repository: it is
+an ERROR unless a committed layer excludes it. Reading nothing is an ERROR, never a PASS.
+
+With --history, what git holds is read as well, each object once: every commit (author, committer,
+other headers, message), every file as stored, so one that was later removed is still found and
+so is a binary one, every full path a commit held (a term of several folders is found in a path
+later removed), every annotated tag, and the name of every ref. The default is every branch and
+tag, local and remote-tracking, and HEAD; `--range` narrows it to a commit or a range such as
+`A..B`, and `--range=--all` adds the other refs (notes, the stash). A range with no commit in it
+is an ERROR. A file still in the tree is then reported twice: as the file, and as
+history. Replaced objects and grafts are not followed, and a shallow clone is an ERROR: what is
+not here cannot be read.
+
+Findings, each with an id a control can assert: private-term (file:line), private-term-path,
+private-term-history (a commit and which part of it, a stored file and line, a name in a folder,
+a tag, a ref's name), committed-terms (a harness or project layer holds terms: remove them, and
+treat them as published if the commit was pushed), bad-term, bad-exclude, bad-shape, unknown-key,
+personal-not-allowed.
+
+Result line `PASS|FAIL|ERROR content: ...`; exit 0 PASS, 1 FAIL (a term was found, or a committed
+layer holds terms), 3 ERROR (nothing could be judged: no terms in effect, the config is wrong or
+cannot be read, the arguments were not understood, a path given does not exist, nothing was read,
+a submodule, a shallow clone, git failed).
+"""
+from __future__ import annotations
+
+import fnmatch
+import functools
+import json
+import os
+import re
+import stat
+import subprocess
+import sys
+import tempfile
+from typing import Any, Dict, Iterator, List, Optional, Set, Tuple
+
+from harnesslib import config
+from harnesslib import result as r
+from harnesslib.config import Finding
+
+# `harness config show` prints how many values these hold, never the values. The notes are a person's own
+# words about their list, so they are held back with it.
+CONFIG_PRIVATE = (("terms",), ("notes",))
+CONFIG_KEYS = ("terms", "exclude", "notes")  # any other key is counted, never named: it may be a misspelt `terms`
+MIN_TERM = 3
+MAX_LISTED = 200  # finding lines printed; the rest are counted (the JSON carries them all)
+TERM_KEYS = {"term", "word", "case_sensitive"}
+ALLOWED = "a personal layer may set only terms and notes"
+# Every git call: no replaced objects and no grafts (history is read as stored), paths taken as written
+# (no pathspec magic), and no lock taken in a repository this command only reads.
+# Nothing is fetched and nobody is asked for a password: in a partial clone, what is not here is an ERROR.
+GIT_ENV = {"GIT_NO_REPLACE_OBJECTS": "1", "GIT_GRAFT_FILE": os.devnull, "GIT_LITERAL_PATHSPECS": "1",
+           "GIT_OPTIONAL_LOCKS": "0", "GIT_NO_LAZY_FETCH": "1", "GIT_TERMINAL_PROMPT": "0"}
+# Taken out of what git inherits: each would point git at another repository, index or set of refs than
+# the one at the root, or change how a path given is read. A hook and `git rebase -x` set some of them.
+GIT_DROPPED = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+               "GIT_COMMON_DIR", "GIT_NAMESPACE", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS")
+EMPTY_BLOB = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"  # `git add -N` names it without always storing it
+DEFAULT_RANGE = ("--branches", "--tags", "--remotes", "HEAD")
+REF_SETS = ("--all", "--branches", "--tags", "--remotes")
+OBJECT_NAME = re.compile(rb"[0-9a-f]{40}( |$)")
+
+
+def git_env() -> Dict[str, str]:
+    return dict({k: v for k, v in os.environ.items() if k not in GIT_DROPPED}, **GIT_ENV)
+
+
+def git(root: str, *args: str) -> Tuple[int, bytes]:
+    try:
+        p = subprocess.run(["git", "-C", root] + list(args), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                           stdin=subprocess.DEVNULL, env=git_env())
+    except OSError:
+        return 127, b""
+    return p.returncode, p.stdout
+
+
+def checkout_root(start: str) -> Optional[str]:
+    """The top of the git checkout holding start, as git prints it (a name may end in a space); None outside one."""
+    code, out = git(start, "rev-parse", "--show-toplevel")
+    if code != 0 or not out.strip(b"\r\n"):
+        return None
+    return os.fsdecode(out[:-1] if out.endswith(b"\n") else out)
+
+
+def term_problem(item: Any) -> Optional[str]:
+    """What is wrong with one item of `terms`, in words that do not repeat it; None when it is right."""
+    if isinstance(item, str):
+        text: Any = item
+    elif isinstance(item, dict):
+        if set(item) - TERM_KEYS:
+            return "has a key other than term, word and case_sensitive"
+        if any(not isinstance(item.get(k, False), bool) for k in ("word", "case_sensitive")):
+            return "word and case_sensitive must be true or false"
+        text = item.get("term")
+    else:
+        return 'must be a string or {"term": "...", "word": true, "case_sensitive": true}'
+    if not isinstance(text, str):
+        return "has no term"
+    if text != text.strip() or "\n" in text or "\r" in text:
+        return "has a space at an end, or a line break"
+    if len(text) < MIN_TERM:
+        return f"is shorter than {MIN_TERM} characters, which would match almost anywhere"
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        return "is not text that can be written as UTF-8"
+    return None
+
+
+def config_check(cfg: Dict[str, Any]) -> List[Finding]:
+    out: List[Finding] = []
+    terms = cfg.get("terms", [])
+    if not isinstance(terms, list):
+        out.append(Finding("bad-shape", "terms", "must be a list"))
+    else:
+        for i, item in enumerate(terms):
+            problem = term_problem(item)
+            if problem:
+                out.append(Finding("bad-term", f"terms[{i + 1}]", f"term {i + 1} {problem}"))
+    exclude = cfg.get("exclude", [])
+    if not isinstance(exclude, list):
+        out.append(Finding("bad-shape", "exclude", "must be a list of path patterns"))
+    else:
+        for i, pat in enumerate(exclude):
+            if not (isinstance(pat, str) and pat.strip() and not pat.startswith("/")):
+                out.append(Finding("bad-exclude", f"exclude[{i + 1}]", "must be a non-empty path pattern from the "
+                                   "root, with no leading /"))
+    if "notes" in cfg and not isinstance(cfg["notes"], str):
+        out.append(Finding("bad-shape", "notes", "must be text"))
+    other = [k for k in cfg if k not in CONFIG_KEYS and not k.startswith("_")]
+    if other:  # counted, not named: a misspelt `terms` in a committed layer would otherwise pass, and be printed
+        out.append(Finding("unknown-key", "content.json", f"{len(other)} key(s) are not ones this config has "
+                           f"({', '.join(CONFIG_KEYS)}); they are not named here, since one could be a private term"))
+    return out
+
+
+def config_layers_check(layers: Dict[str, Dict[str, Any]]) -> List[Finding]:
+    """A committed layer that holds terms, whatever a later layer sets or takes away: the commit still shows them."""
+    out: List[Finding] = []
+    for layer in ("harness", "project"):
+        held = layers.get(layer, {}).get("terms")
+        if held not in (None, [], {}, ""):
+            count = f"{len(held)} term(s)" if isinstance(held, list) else "terms"
+            out.append(Finding("committed-terms", f"the {layer} layer", f"holds {count}: the list is itself private, so it "
+                               "belongs only in the personal layer. Remove them, and if that commit was pushed, "
+                               "treat them as published"))
+    return out
+
+
+def config_personal_check(committed: Dict[str, Any], personal: Dict[str, Any],
+                          merged: Dict[str, Any]) -> List[Finding]:
+    """Keys are counted, not named: a list written in the wrong shape has terms for keys."""
+    other = sorted(k for k in personal if k not in ("notes", "terms"))
+    if not other:
+        return []
+    return [Finding("personal-not-allowed", "the personal layer",
+                    f"{ALLOWED}; it sets {len(other)} other key(s), and those are project changes, made in a commit")]
+
+
+class Term:
+    def __init__(self, number: int, item: Any):
+        self.number = number
+        text = item if isinstance(item, str) else item["term"]
+        word = isinstance(item, dict) and item.get("word", False)
+        exact = isinstance(item, dict) and item.get("case_sensitive", False)
+        edge = rb"(?<![A-Za-z0-9_])%s(?![A-Za-z0-9_])" if word else b"%s"
+        body = edge % re.escape(text.encode("utf-8"))
+        # on bytes, re.IGNORECASE folds the ASCII letters only: any other letter of a term matches as written
+        flags = 0 if exact else re.IGNORECASE
+        self.pattern = re.compile(body, flags)
+        self.every = re.compile(b"(?=(" + body + b"))", flags)  # every place it starts, overlapping ones too
+
+
+class Hit:
+    def __init__(self, fid: str, where: str, term: int, line: Optional[int] = None):
+        self.id, self.where, self.term, self.line = fid, where, term, line
+
+    def text(self) -> str:
+        at = f"{self.where}:{self.line}" if self.line is not None else self.where
+        return f"error {at}: term {self.term} [{self.id}]"
+
+    def obj(self) -> Dict[str, Any]:
+        return {"id": self.id, "where": self.where, "line": self.line, "term": self.term}
+
+
+def printable(text: str) -> str:
+    """text with each character that is not printable written as an escape: a path cannot start a new line of output."""
+    return "".join(c if c.isprintable() else
+                   ("\\x%02x" if ord(c) < 256 else "\\u%04x" if ord(c) < 65536 else "\\U%08x") % ord(c) for c in text)
+
+
+def masked(text: str, terms: List[Term]) -> str:
+    """text with every term in it covered by `<term N>`: a path may be printed, a term never.
+
+    Every match is found in the text as written, then stretches that touch or overlap are covered
+    as one, under the lowest number among them: nothing of a longer term shows beside a shorter one."""
+    data = text.encode("utf-8", "surrogateescape")
+    spans = sorted((m.start(1), m.end(1), t.number) for t in terms for m in t.every.finditer(data))
+    out, at, i = [], 0, 0
+    while i < len(spans):
+        start, end, number = spans[i]
+        i += 1
+        while i < len(spans) and spans[i][0] <= end:
+            end, number = max(end, spans[i][1]), min(number, spans[i][2])
+            i += 1
+        out.append(data[at:start] + b"<term %d>" % number)
+        at = end
+    out.append(data[at:])
+    return printable(b"".join(out).decode("utf-8", "replace"))
+
+
+def scan(data: bytes, terms: List[Term]) -> Iterator[Tuple[int, int]]:
+    """(line number, term number) for each term on each line of data; a term is reported once a line."""
+    if not any(t.pattern.search(data) for t in terms):
+        return
+    for n, line in enumerate(data.split(b"\n"), 1):
+        for t in terms:
+            if t.pattern.search(line):
+                yield n, t.number
+
+
+class ContentError(Exception):
+    """Nothing could be judged (exit 3)."""
+
+
+def staged_files(root: str, paths: List[str], terms: List[Term]) -> Optional[List[Tuple[str, str, str]]]:
+    """(path, mode, object name) of each entry git has staged under root (limited to `paths`); None when root is not in a checkout.
+
+    A path with a merge under way has one entry a side, and each is read."""
+    if checkout_root(root) is None:
+        return None
+    found: Dict[Tuple[str, str], str] = {}
+    for start in paths or ["."]:
+        code, out = git(root, "ls-files", "-s", "-z", "--", start)
+        if code != 0:
+            raise ContentError("git ls-files failed; the tracked files cannot be listed")
+        entries = [e for e in out.split(b"\0") if e]
+        if not entries:
+            what = f"at {masked(start, terms)}" if paths else "here"
+            raise ContentError(f"git tracks nothing {what}, so nothing would be read [nothing-read]")
+        for entry in entries:
+            head, _, name = entry.partition(b"\t")
+            mode, sha = head.split()[:2]
+            found[(name.decode("utf-8", "surrogateescape"), sha.decode())] = mode.decode()
+    return sorted((path, mode, sha) for (path, sha), mode in found.items())
+
+
+def walked_files(root: str, paths: List[str], terms: List[Term]) -> List[str]:
+    def unreadable(exc: OSError) -> None:
+        raise ContentError(f"cannot read the folder {masked(os.path.relpath(exc.filename or root, root), terms)}: {exc.strerror}")
+
+    found: List[str] = []
+    for start in paths or ["."]:
+        full = os.path.join(root, start)
+        if os.path.islink(full) or not os.path.isdir(full):
+            found.append(os.path.relpath(full, root).replace(os.sep, "/"))
+            continue
+        before = len(found)
+        for dirpath, dirnames, names in os.walk(full, onerror=unreadable):
+            # os.walk lists a link to a folder among the folders and does not enter it: read here as a link
+            links = [d for d in dirnames if os.path.islink(os.path.join(dirpath, d))]
+            dirnames[:] = sorted(d for d in dirnames if d != ".git" and d not in links)
+            for name in sorted(names + links):
+                found.append(os.path.relpath(os.path.join(dirpath, name), root).replace(os.sep, "/"))
+        if len(found) == before:
+            what = f"under {masked(start, terms)}" if paths else "here"
+            raise ContentError(f"there is no file {what}, so nothing would be read [nothing-read]")
+    return sorted(set(found))
+
+
+@functools.lru_cache(maxsize=None)
+def under_a_link(root: str, folder: str) -> bool:
+    """Whether folder (from the root, with `/`; "" is the root) or a folder above it is a link on disk."""
+    if not folder:
+        return False
+    return under_a_link(root, folder.rpartition("/")[0]) or os.path.islink(os.path.join(root, *folder.split("/")))
+
+
+def on_disk(root: str, rel: str, shown: str) -> Optional[bytes]:
+    """The file as it is on disk (a link: the path it points at); None when nothing is there.
+
+    A tracked file whose folder is now a link is not there, as git sees it too: what the link leads
+    to is another file, and may be outside the repository."""
+    if under_a_link(root, rel.rpartition("/")[0]):
+        return None
+    full = os.path.join(root, *rel.split("/"))
+    try:
+        kind = os.lstat(full).st_mode
+        if stat.S_ISLNK(kind):
+            return os.readlink(full).encode("utf-8", "surrogateescape")
+        if not stat.S_ISREG(kind):
+            raise ContentError(f"{shown} is not a file or a link, so it cannot be read")
+        with open(full, "rb") as fh:
+            return fh.read()
+    except FileNotFoundError:
+        return None
+    except NotADirectoryError:
+        return None
+    except OSError as exc:
+        raise ContentError(f"cannot read {shown}: {exc.strerror}")
+
+
+def from_root(root: str, p: str) -> Optional[str]:
+    """p (taken from the current directory) as a path from the root with `/`; None when it is not under the root.
+
+    The root may be reached through a link (/tmp on a Mac), so the folder above p that IS the root is
+    looked for; nothing inside the root is resolved, so a link inside it stays in the path and is seen."""
+    full = os.path.normpath(os.path.join(os.path.realpath(os.getcwd()), p))
+    parts = full.split(os.sep)
+    want = os.path.normcase(root)
+    for i in range(1, len(parts) + 1):
+        above = os.sep.join(parts[:i]) or os.sep
+        if os.path.normcase(os.path.realpath(above)) == want:
+            return "/".join(parts[i:]) or "."
+    return None
+
+
+def check_tree(root: str, paths: List[str], terms: List[Term], exclude: List[str]) -> Tuple[List[Hit], int, int]:
+    """Hits in the files under root, how many files were read, and how many were excluded."""
+    cwd_paths = []
+    for p in paths:
+        shown_p = masked(p.replace(os.sep, "/"), terms)
+        rel = from_root(root, p)
+        if rel is None:
+            raise ContentError(f"{shown_p} is not under the root [bad-path]")
+        if not os.path.lexists(os.path.join(root, *rel.split("/"))):
+            raise ContentError(f"no file or folder at {shown_p} [bad-path]")
+        if under_a_link(root, rel.rpartition("/")[0]):
+            raise ContentError(f"a folder on the way to {shown_p} is a link, so what is there is not what git tracks under "
+                               "that name. Give the path the link leads to [bad-path]")
+        if p.endswith(("/", os.sep)) and rel != "." and os.path.islink(os.path.join(root, *rel.split("/"))):
+            raise ContentError(f"{shown_p} is a link, and the / after it asks for the folder it leads to. "
+                               "Give that folder's own path, or the link without the / [bad-path]")
+        cwd_paths.append(rel)
+    hits: List[Hit] = []
+    seen: Dict[str, bool] = {}  # path -> excluded
+
+    def included(rel: str) -> bool:
+        if rel not in seen:
+            seen[rel] = any(fnmatch.fnmatchcase(rel, pat) for pat in exclude)
+            if not seen[rel]:
+                for _, number in scan(rel.encode("utf-8", "surrogateescape"), terms):
+                    hits.append(Hit("private-term-path", masked(rel, terms), number))
+        return not seen[rel]
+
+    def lines(data: bytes, where: str) -> None:
+        for line, number in scan(data, terms):
+            hits.append(Hit("private-term", where, number, line))
+
+    entries = staged_files(root, cwd_paths, terms)
+    if entries is None:
+        for rel in walked_files(root, cwd_paths, terms):
+            if included(rel):
+                shown = masked(rel, terms)
+                data = on_disk(root, rel, shown)
+                if data is None:
+                    raise ContentError(f"cannot read {shown}: it is no longer there")
+                lines(data, shown)
+    else:
+        holders: Dict[str, List[str]] = {}
+        for rel, mode, sha in entries:
+            if not included(rel):
+                continue
+            if mode == "160000":
+                raise ContentError(f"{masked(rel, terms)} is a submodule: its files belong to another repository and are not "
+                                   "read here. Check it there, and name it in `exclude` in the project's content.json [submodule]")
+            holders.setdefault(sha, []).append(rel)
+        for sha, _, data in objects(root, sorted(holders, key=lambda s: holders[s])):
+            for rel in holders[sha]:
+                shown = masked(rel, terms)
+                disk = on_disk(root, rel, shown)
+                if disk == data or (disk is not None and disk.replace(b"\r\n", b"\n") == data):
+                    lines(disk, shown)  # the same but for line ends (git on Windows): one report, not two
+                elif disk is None:
+                    lines(data, f"{shown} (staged, not on disk)")
+                else:
+                    lines(disk, shown)
+                    lines(data, f"{shown} (staged)")
+    read = sum(1 for excluded in seen.values() if not excluded)
+    skipped = len(seen) - read
+    if not read:
+        raise ContentError(f"no file was read ({skipped} excluded), so nothing was judged [nothing-read]")
+    once = {(h.where, h.line or 0, h.term, h.id): h for h in hits}  # a merge under way lists one path three times
+    return [once[k] for k in sorted(once)], read, skipped
+
+
+def objects(root: str, shas: List[str]) -> Iterator[Tuple[str, bytes, bytes]]:
+    """(sha, type, content) of each object named, read from one `git cat-file --batch`, one object in memory at a time."""
+    try:
+        names = tempfile.TemporaryFile()
+    except OSError:
+        raise ContentError("no temporary file could be made (is the temporary folder there, and writable?)")
+    with names:
+        names.write("".join(s + "\n" for s in shas).encode())
+        names.seek(0)
+        try:
+            p = subprocess.Popen(["git", "-C", root, "cat-file", "--batch"], stdin=names, stdout=subprocess.PIPE,
+                                 stderr=subprocess.DEVNULL, env=git_env())
+        except OSError:
+            raise ContentError("git could not be started")
+        assert p.stdout is not None
+        finished = False
+        try:
+            for sha in shas:
+                header = p.stdout.readline().split()
+                if header == [sha.encode(), b"missing"] and sha == EMPTY_BLOB:
+                    yield sha, b"blob", b""
+                    continue
+                if len(header) != 3 or header[0] != sha.encode() or not header[2].isdigit():
+                    raise ContentError("git cat-file could not read an object git names; is this a partial clone, or a damaged one?")
+                size = int(header[2])
+                data = p.stdout.read(size)
+                if len(data) != size or p.stdout.read(1) != b"\n":  # a line break ends each object
+                    raise ContentError("git cat-file stopped before the end of an object")
+                yield sha, header[1], data
+            finished = True
+        finally:
+            p.stdout.close()
+            if p.wait() != 0 and finished:
+                raise ContentError("git cat-file failed after the last object, so what it gave is not trusted")
+
+
+def commit_parts(data: bytes) -> Iterator[Tuple[str, bytes]]:
+    """A commit object as (part, bytes): its tree's name, author, committer, any other header line, then the message."""
+    head, _, message = data.partition(b"\n\n")
+    for line in head.split(b"\n"):
+        key = line.split(b" ", 1)[0].decode("ascii", "replace")
+        if key == "tree":
+            yield "tree", line[5:]
+        elif key != "parent":  # that one holds only an object name
+            yield (key if key in ("author", "committer") else "header"), line
+    yield "message", message
+
+
+def tree_entries(data: bytes) -> Iterator[Tuple[bytes, str, bool]]:
+    """(name, object name, whether it is a folder) for each entry of a tree object: `<mode> <name>\\0<object name, raw>`."""
+    width = 20  # a SHA-1 object name; check_history refuses a repository with another object format
+    at = 0
+    try:
+        while at < len(data):
+            end = data.index(b"\0", at)
+            space = data.index(b" ", at, end)
+            child = data[end + 1:end + 1 + width]
+            if len(child) != width:
+                raise ValueError
+            yield data[space + 1:end], child.hex(), data[at:space] == b"40000"
+            at = end + 1 + width
+    except ValueError:
+        raise ContentError("a folder's list of names, as git stores it, could not be read")
+
+
+def history_paths(roots: List[str], trees: Dict[str, List[Tuple[bytes, str, bool]]]) -> Iterator[Tuple[bytes, bytes, str]]:
+    """(the path of the folder above with its `/`, the full path, the tree that names it) for every path
+    any commit read held: a folder's path ends in `/`. Each folder is walked once per place it stood."""
+    seen: Set[Tuple[str, bytes]] = set()
+    stack = [(sha, b"") for sha in reversed(roots)]
+    while stack:
+        sha, above = stack.pop()
+        if (sha, above) in seen:
+            continue
+        seen.add((sha, above))
+        for name, child, folder in trees.get(sha, ()):  # a folder the range does not hold is not walked
+            full = above + name + (b"/" if folder else b"")
+            yield above, full, sha
+            if folder:
+                stack.append((child, full))
+
+
+def range_args(rev_range: Optional[str], terms: List[Term]) -> List[str]:
+    """What `git rev-list` is given. An option is refused, apart from the four that name sets of refs: one could write a file."""
+    if rev_range is None:
+        return list(DEFAULT_RANGE)
+    if not rev_range.strip() or rev_range.startswith("^") or (rev_range.startswith("-") and rev_range not in REF_SETS):
+        raise ContentError("--range takes a commit, a range such as A..B, or one of " + ", ".join(REF_SETS) + " [bad-range]")
+    return [rev_range]
+
+
+def check_history(root: str, rev_range: Optional[str], terms: List[Term]) -> Tuple[List[Hit], int]:
+    """Hits in everything git holds for rev_range, and how many commits that is.
+
+    Every object git would send for the range is read once: each commit (author, committer, other
+    headers, message), each file as stored (so one that was later removed, and a binary one, are
+    read), each folder's list of names, and each annotated tag. So is every ref's name."""
+    if checkout_root(root) is None:
+        raise ContentError("--history needs a git checkout")
+    code, out = git(root, "rev-parse", "--show-object-format")
+    if code == 0 and out.strip() not in (b"sha1", b""):
+        raise ContentError("--history reads SHA-1 repositories only; this one uses " + out.decode().strip())
+    code, out = git(root, "rev-parse", "--is-shallow-repository")
+    if out.strip() == b"true":
+        raise ContentError("this clone is shallow, so the history past its edge is not here to read. Fetch all of it first: "
+                           "`git fetch --unshallow`, or `fetch-depth: 0` in a GitHub Actions checkout [shallow]")
+    code, out = git(root, "rev-list", "--objects", *range_args(rev_range, terms), "--")
+    if code != 0:
+        shown = masked(rev_range, terms) if rev_range is not None else "of every branch and tag (is there a commit yet?)"
+        raise ContentError(f"git rev-list failed for the range {shown}; is it a commit or a range?")
+    paths: Dict[str, str] = {}
+    for line in out.split(b"\n"):  # a path that holds a line break leaves a line with no object name: skipped
+        if OBJECT_NAME.match(line):
+            paths.setdefault(line[:40].decode(), line[41:].decode("utf-8", "surrogateescape"))
+    hits: List[Hit] = []
+    code, out = git(root, "for-each-ref", "--format=%(refname)")
+    if code != 0:
+        raise ContentError("git for-each-ref failed; the names of the branches and tags cannot be listed")
+    for name in out.split(b"\n"):
+        for number in sorted({n for _, n in scan(name, terms)}):
+            hits.append(Hit("private-term-history", f"ref {masked(name.decode('utf-8', 'surrogateescape'), terms)}", number))
+    commits = 0
+    roots: List[str] = []
+    trees: Dict[str, List[Tuple[bytes, str, bool]]] = {}
+    for sha, kind, data in objects(root, list(paths)):
+        short = sha[:10]
+        if kind == b"commit":
+            commits += 1
+            for part, text in commit_parts(data):
+                if part == "tree":
+                    roots.append(text.decode("ascii", "replace").strip())
+                    continue
+                for number in sorted({n for _, n in scan(text, terms)}):
+                    hits.append(Hit("private-term-history", f"commit {short} {part}", number))
+        elif kind == b"blob":
+            where = f"history {masked(paths[sha], terms)} (blob {short})"
+            for line_no, number in scan(data, terms):
+                hits.append(Hit("private-term-history", where, number, line_no))
+        elif kind == b"tree":
+            trees[sha] = list(tree_entries(data))
+        elif kind == b"tag":
+            for number in sorted({n for _, n in scan(data, terms)}):
+                hits.append(Hit("private-term-history", f"tag {short}", number))
+    if not commits:
+        raise ContentError("the range holds no commit, so no history was read (a range written backwards, an empty "
+                           "one, or a set of refs with nothing in it) [nothing-read]")
+    # Every full path a commit held, so a term of several folders is found in a path that was later removed.
+    # A term already in the folder above was reported there, once, and is not repeated for all it holds.
+    for above, full, tree in history_paths(roots, trees):
+        found = [t.number for t in terms if t.pattern.search(full) and not t.pattern.search(above)]
+        if found:
+            shown = masked(full.rstrip(b"/").decode("utf-8", "surrogateescape"), terms)
+            for number in found:
+                hits.append(Hit("private-term-history", f"history path {shown} (tree {tree[:10]})", number))
+    return hits, commits
+
+
+def main(argv: List[str]) -> int:
+    import argparse
+
+    class Parser(argparse.ArgumentParser):
+        def error(self, message: str) -> Any:  # argparse would repeat the argument it did not understand
+            raise ContentError("the arguments were not understood. They are not repeated here, since one could be a "
+                               "private term; see `harness content --help` [bad-arguments]")
+
+    ap = Parser(prog="harness content", description=__doc__.splitlines()[0], allow_abbrev=False)
+    ap.add_argument("action", choices=("check",))
+    ap.add_argument("paths", nargs="*", help="files or folders under the root to read (default: the whole root)")
+    ap.add_argument("--history", action="store_true",
+                    help="also read what git holds: commits, files as stored, names, tags, and the names of refs")
+    ap.add_argument("--range", default=None, metavar="RANGE", dest="rev_range",
+                    help="what --history reads: a commit, a range such as A..B, or one of --all, --branches, --tags, "
+                         "--remotes (default: every branch and tag, and HEAD)")
+    ap.add_argument("--json", action="store_true", help="print one JSON object: verdict, result, counts and every hit")
+    ap.add_argument("--root", help="project root (default: the git checkout holding the current directory)")
+    as_json = "--json" in argv
+
+    def done(code: int, text: str, lines: List[str], extra: Dict[str, Any]) -> int:
+        result = r.clip_ids(f"{r.NAMES[code]} content: {text}")
+        if as_json:
+            print(json.dumps(dict({"verdict": r.NAMES[code], "result": result}, **extra)))
+            return code
+        stream = sys.stdout if code == r.PASS else sys.stderr
+        for line in lines[:MAX_LISTED]:
+            print(line, file=stream)
+        if len(lines) > MAX_LISTED:
+            print(f"... and {len(lines) - MAX_LISTED} more (use --json for all)", file=stream)
+        print(result, file=stream)
+        return code
+
+    try:
+        args = ap.parse_args(argv)
+    except ContentError as exc:
+        return done(r.ERROR, str(exc), [], {})
+    as_json = args.json
+    root = os.path.realpath(args.root or checkout_root(os.getcwd()) or os.getcwd())
+    try:
+        loaded = config.load("content", root)  # its messages name a layer, never this machine's path to it
+    except config.LoadError as exc:
+        return done(r.ERROR, str(exc), [], {})
+    held = [f for f in loaded.findings if f.id == "committed-terms"]
+    if held:  # before any other fault: this one is a FAIL, whatever else is wrong with the layers
+        return done(r.FAIL, "a committed content.json holds terms (" + " and ".join(f.where for f in held) + "): "
+                    "the list is itself private, so it belongs only in the personal layer. Remove them, and if "
+                    "that commit was pushed, treat them as published [committed-terms]", [str(f) for f in held], {"hits": []})
+    if loaded.personal_error:
+        return done(r.ERROR, f"the personal layer cannot be read: {loaded.personal_error}", [], {})
+    wrong = config.errors(loaded.findings)
+    if wrong:
+        return done(r.ERROR, f"the content config is wrong, so nothing was read: {config.counts(loaded.findings)}; "
+                    "see `harness config check content`", [str(f) for f in wrong], {"findings": [str(f) for f in wrong]})
+    terms = [Term(i + 1, item) for i, item in enumerate(loaded.effective.get("terms") or [])]
+    if not terms:
+        return done(r.ERROR, "no terms in effect, so nothing can be judged: list them in the personal layer, "
+                    f"{config.layer_label('content', 'personal')} [no-terms]", [], {})
+    try:
+        hits, read, skipped = check_tree(root, args.paths, terms, list(loaded.effective.get("exclude") or []))
+        commits = 0
+        if args.history:
+            more, commits = check_history(root, args.rev_range, terms)
+            hits += more
+        elif args.rev_range is not None:
+            raise ContentError("--range says what --history reads, and --history was not given [bad-arguments]")
+    except ContentError as exc:
+        return done(r.ERROR, str(exc), [], {})
+    scope = f"{read} file(s)" + (f", {skipped} excluded" if skipped else "") + \
+        (f", {commits} commit(s)" if args.history else "")
+    extra = {"files": read, "excluded": skipped, "commits": commits if args.history else None,
+             "terms": len(terms), "hits": [h.obj() for h in hits]}
+    if not hits:
+        return done(r.PASS, f"{scope}, {len(terms)} term(s), 0 hits", [], extra)
+    tally: Dict[str, int] = {}
+    for h in hits:
+        tally[h.id] = tally.get(h.id, 0) + 1
+    places = len({h.where for h in hits})
+    found = len({h.term for h in hits})
+    return done(r.FAIL, f"{len(hits)} hit(s) of {found} term(s) in {places} place(s), in {scope}: "
+                + ", ".join(f"{k} x{v}" for k, v in sorted(tally.items())), [h.text() for h in hits], extra)

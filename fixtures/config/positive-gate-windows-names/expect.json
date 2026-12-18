@@ -1,0 +1,1 @@
+{"verdict": "PASS", "reason_contains": "PASS config: gate ok", "json": [[["configs", "gate", "values", "env", "pass"], ["HOME", "LANG", "LC_ALL", "LC_CTYPE", "LOGNAME", "PATH", "SHELL", "TERM", "TMPDIR", "TZ", "USER", "APPDATA", "COMSPEC", "LOCALAPPDATA", "PATHEXT", "SYSTEMROOT", "TEMP", "TMP", "USERPROFILE"]]]}

@@ -1,0 +1,1 @@
+{"verdict": "FAIL", "reason_contains": "bad-id: $.id", "output_contains": ["\\n\" does not match"]}

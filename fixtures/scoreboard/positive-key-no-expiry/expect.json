@@ -1,0 +1,26 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "PASS scoreboard",
+ "output_contains": [
+  "openrouter:key: no cap set; used today $0.08",
+  "no expiry date set: WARN, D68 wants one (90 days)"
+ ],
+ "json": [
+  [
+   [
+    "pace",
+    "openrouter:key",
+    "days_to_expiry"
+   ],
+   null
+  ],
+  [
+   [
+    "pace",
+    "openrouter:key",
+    "stopped"
+   ],
+   false
+  ]
+ ]
+}

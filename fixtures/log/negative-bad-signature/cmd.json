@@ -1,0 +1,4 @@
+{
+ "stdin": "{\"record_type\": \"attempt\", \"task_id\": \"001-syncer\", \"attempt\": 1, \"engine\": \"claude-code-agent\", \"model_reported\": null, \"usage\": {\"source\": \"unavailable\"}, \"cost\": {\"basis\": \"unavailable\"}, \"gate\": {\"verdict\": \"FAIL\", \"reason\": \"2 of 14 tests failed\", \"duration_ms\": 900, \"signature\": \"same as before\"}, \"outcome\": \"retry\", \"kill_rule\": null, \"same_error_as_previous\": null, \"coached_instead_of_killed\": false}",
+ "argv": ["append"]
+}

@@ -1,0 +1,9 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "bad-key x3",
+ "output_contains": [
+  "providers.openrouter.key.keychain: service and account, each a lowercase slug",
+  "providers.openrouter.key.timeout_s: seconds, above 0 and at most 120",
+  "providers.openrouter.key.expiry_warn_days: a number of days, 0 or more"
+ ]
+}

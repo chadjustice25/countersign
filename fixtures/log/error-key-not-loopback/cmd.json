@@ -1,0 +1,13 @@
+{
+ "argv": [
+  "reading",
+  "--key",
+  "openrouter"
+ ],
+ "keychain": {
+  "key": "fixturekeyfixturekeyfixturekey"
+ },
+ "env": {
+  "HARNESS_KEY_URL": "https://example.com/api/v1/key"
+ }
+}

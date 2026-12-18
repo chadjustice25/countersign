@@ -1,0 +1,1 @@
+{"verdict": "PASS", "reason_contains": "3 written, 0 removed", "files": {".claude/agents/harness-haiku-low.md": null, ".claude/agents/harness-opus-high.md": "model: claude-opus-5-5"}}

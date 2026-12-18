@@ -1,0 +1,1 @@
+{"verdict": "FAIL", "reason_contains": "gate 1 error(s): bad-env x1", "output_contains": ["HARNESS_SPEC is set by the runner; it cannot be passed through"]}

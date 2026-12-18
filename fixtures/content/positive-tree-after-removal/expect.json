@@ -1,0 +1,12 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "PASS content: 1 file(s), 2 term(s), 0 hits",
+ "json": [
+  [
+   [
+    "commits"
+   ],
+   null
+  ]
+ ]
+}

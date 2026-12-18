@@ -1,0 +1,1 @@
+{"verdict": "FAIL", "reason_contains": "bad-gate-env", "output_contains": ["gate.env cannot name HARNESS_OWNED; the runner sets HARNESS_* itself"]}

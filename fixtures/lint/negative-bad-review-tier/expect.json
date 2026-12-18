@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "review_tier \"P4\" is not one of"
+}

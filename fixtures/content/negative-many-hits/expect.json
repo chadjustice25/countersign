@@ -1,0 +1,28 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "205 hit(s) of 1 term(s) in 1 place(s)",
+ "output_contains": [
+  "error a.txt:200: term 1 [private-term]",
+  "... and 5 more (use --json for all)"
+ ],
+ "output_lacks": [
+  "a.txt:201:"
+ ],
+ "json": [
+  [
+   [
+    "hits",
+    204,
+    "line"
+   ],
+   205
+  ],
+  [
+   [
+    "hits",
+    205
+   ],
+   "<missing>"
+  ]
+ ]
+}

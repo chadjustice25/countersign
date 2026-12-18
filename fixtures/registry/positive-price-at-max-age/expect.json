@@ -1,0 +1,8 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "0 errors",
+ "output_lacks": [
+  "price-stale",
+  "warning(s)"
+ ]
+}

@@ -1,0 +1,7 @@
+{
+ "lanes": {
+  "sonnet-medium": {
+   "prompt": "prompts/missing.md"
+  }
+ }
+}

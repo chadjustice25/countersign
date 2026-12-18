@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "'You may change' lists 'src/types.ts', which owns does not"
+}

@@ -1,0 +1,1 @@
+{"verdict": "PASS", "reason_contains": "appended attempt", "record": {"attempt": 5, "error_cycle": 2, "kill_rule": "error_cycle", "same_error_count": 2, "same_error_as_previous": false, "outcome": "kill", "coached_instead_of_killed": false}}

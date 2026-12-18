@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "harness-spec has no 'gate'"
+}

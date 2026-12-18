@@ -1,0 +1,46 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "registry ok",
+ "json": [
+  [
+   [
+    "configs",
+    "registry",
+    "values",
+    "providers",
+    "anthropic",
+    "enabled"
+   ],
+   true
+  ],
+  [
+   [
+    "configs",
+    "registry",
+    "sources",
+    "providers.anthropic.enabled"
+   ],
+   "personal"
+  ],
+  [
+   [
+    "configs",
+    "registry",
+    "sources",
+    "providers.anthropic.billing"
+   ],
+   "harness"
+  ],
+  [
+   [
+    "configs",
+    "registry",
+    "values",
+    "providers",
+    "anthropic",
+    "plan"
+   ],
+   "max"
+  ]
+ ]
+}

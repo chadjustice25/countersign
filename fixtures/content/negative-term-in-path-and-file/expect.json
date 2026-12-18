@@ -1,0 +1,8 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "2 hit(s) of 2 term(s) in 1 place(s)",
+ "output_contains": [
+  "error <term 1>/notes.txt: term 1 [private-term-path]",
+  "error <term 1>/notes.txt:2: term 2 [private-term]"
+ ]
+}

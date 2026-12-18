@@ -1,0 +1,1 @@
+{"verdict": "FAIL", "reason_contains": "bad-ts x1", "output_contains": ["2026-10-32 is not a calendar date"]}

@@ -1,0 +1,9 @@
+{
+ "providers": {
+  "local-llm": {
+   "label": "a local model",
+   "billing": "plan",
+   "enabled": true
+  }
+ }
+}

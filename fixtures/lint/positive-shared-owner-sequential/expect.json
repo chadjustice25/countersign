@@ -1,0 +1,7 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "1 warning(s)",
+ "output_contains": [
+  "warning batch: 'test/bravo.test.ts' is owned by docs/tasks/001-alpha.md and docs/tasks/002-bravo.md"
+ ]
+}

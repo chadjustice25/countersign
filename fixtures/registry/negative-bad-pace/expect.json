@@ -1,0 +1,7 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "bad-pace",
+ "output_contains": [
+  "providers.google.pace.windows.weekly.slack_pct: a number 0 to 100"
+ ]
+}

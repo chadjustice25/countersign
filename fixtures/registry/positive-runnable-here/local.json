@@ -1,0 +1,15 @@
+{
+ "providers": {
+  "anthropic": {
+   "enabled": true,
+   "at_limit": "stop"
+  },
+  "google": {
+   "enabled": true,
+   "at_limit": "stop"
+  },
+  "openrouter": {
+   "enabled": true
+  }
+ }
+}

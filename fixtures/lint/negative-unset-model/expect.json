@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "routing resolves to model null on engine \"opencode\": an alias or unset"
+}

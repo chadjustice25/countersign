@@ -1,0 +1,4 @@
+{
+ "verdict": "ERROR",
+ "reason_contains": "openrouter's answer to GET /api/v1/key has no 'data' object"
+}

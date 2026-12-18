@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+echo "FAIL fixture: two tests red" >&2
+exit 0

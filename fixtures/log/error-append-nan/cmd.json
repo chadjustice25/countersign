@@ -1,0 +1,6 @@
+{
+ "argv": [
+  "append"
+ ],
+ "stdin": "{\"record_type\": \"task\", \"task_id\": \"001-syncer\", \"cost\": NaN}"
+}

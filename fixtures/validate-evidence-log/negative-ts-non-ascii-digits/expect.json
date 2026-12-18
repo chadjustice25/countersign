@@ -1,0 +1,1 @@
+{"verdict": "FAIL", "reason_contains": "bad-ts x1", "output_contains": ["is not ISO 8601 with offset"]}

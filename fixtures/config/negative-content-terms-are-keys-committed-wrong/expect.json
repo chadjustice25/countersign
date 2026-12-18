@@ -1,0 +1,7 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "bad-exclude x1",
+ "output_lacks": [
+  "zebrafish"
+ ]
+}

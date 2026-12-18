@@ -1,0 +1,4 @@
+{
+ "verdict": "ERROR",
+ "reason_contains": "project lint.json"
+}

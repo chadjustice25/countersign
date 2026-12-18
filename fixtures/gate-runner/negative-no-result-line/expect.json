@@ -1,0 +1,1 @@
+{"verdict": "FAIL", "reason_contains": "exit 1 with no result line; last output: something broke"}

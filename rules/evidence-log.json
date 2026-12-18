@@ -1,0 +1,223 @@
+{
+  "name": "evidence-log",
+  "version": 1,
+  "description": "Session evidence log, one JSONL file per session per person. Contract: docs/harness/CONTRACTS.md §3.",
+  "format": "jsonl",
+  "filename": {
+    "pattern": "^\\d{4}-\\d{2}-\\d{2}_(?P<actor>[A-Za-z0-9-]+)_(?P<session_id>[0-9a-f]{8})\\.jsonl\\Z",
+    "fields": {"actor": "equals", "session_id": "prefix"}
+  },
+  "defs": {
+    "text": {"type": "string", "min_length": 1, "message": "unknown is null, never an empty string"},
+    "nullable_text": {"type": ["string", "null"], "min_length": 1, "message": "unknown is null, never an empty string"},
+    "count": {
+      "type": ["integer", "null"], "all_of": [{"minimum": 0, "id": "negative-number"}],
+      "if": {"const": 0},
+      "then": {"reject": true, "severity": "warning", "id": "zero-count", "message": "a count of exactly 0 is rare; check it is measured, not a stand-in for unknown"}
+    },
+    "amount": {"type": ["number", "null"], "all_of": [{"minimum": 0, "id": "negative-number"}]},
+    "usage": {
+      "type": "object",
+      "required": ["source"],
+      "properties": {
+        "source": {"enum": ["completion_report", "sdk_result", "cli_stream", "api_response", "reported_by_user", "unavailable"], "id": "bad-enum"},
+        "input_tokens": {"$ref": "#count"}, "cached_input_tokens": {"$ref": "#count"},
+        "cache_creation_tokens": {"$ref": "#count"}, "output_tokens": {"$ref": "#count"},
+        "reasoning_tokens": {"$ref": "#count"}, "total_tokens": {"$ref": "#count"},
+        "tool_uses": {"$ref": "#count"}, "duration_ms": {"$ref": "#count"}
+      },
+      "if": {"properties": {"source": {"const": "unavailable"}}},
+      "then": {
+        "id": "unsourced-number", "message": "a group whose source is unavailable holds only null numbers",
+        "all_null": ["input_tokens", "cached_input_tokens", "cache_creation_tokens", "output_tokens", "reasoning_tokens", "total_tokens", "tool_uses", "duration_ms"]
+      }
+    },
+    "cost": {
+      "type": "object",
+      "required": ["basis"],
+      "properties": {
+        "basis": {"enum": ["plan", "metered", "unavailable"], "id": "bad-enum"},
+        "cost_equiv_usd": {"$ref": "#amount"},
+        "spend_usd": {"$ref": "#amount"},
+        "provider": {"$ref": "#text"}
+      },
+      "if": {"properties": {"basis": {"const": "unavailable"}}},
+      "then": {"id": "unsourced-number", "message": "a group whose basis is unavailable holds only null numbers", "all_null": ["cost_equiv_usd", "spend_usd"]}
+    },
+    "plan_usage": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["provider", "plan", "window", "pct", "source"],
+        "properties": {
+          "provider": {"$ref": "#text"}, "plan": {"$ref": "#text"}, "window": {"$ref": "#text"},
+          "pct": {"type": ["number", "null"], "all_of": [{"minimum": 0, "maximum": 100, "id": "pct-range", "message": "pct is 0 to 100"}]},
+          "source": {"enum": ["completion_report", "sdk_result", "cli_stream", "api_response", "reported_by_user", "unavailable"], "id": "bad-enum"},
+          "resets_at": {"type": "string", "format": "datetime", "id": "bad-ts"}
+        },
+        "if": {"properties": {"source": {"const": "unavailable"}}},
+        "then": {"id": "unsourced-number", "message": "a reading whose source is unavailable has a null pct", "all_null": ["pct"]}
+      }
+    },
+    "balances": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["provider", "usd", "source"],
+        "properties": {
+          "provider": {"$ref": "#text"},
+          "usd": {"$ref": "#amount"},
+          "source": {"enum": ["api_response", "reported_by_user", "unavailable"], "id": "bad-enum"}
+        },
+        "if": {"properties": {"source": {"const": "unavailable"}}},
+        "then": {"id": "unsourced-number", "message": "a balance whose source is unavailable has a null usd", "all_null": ["usd"]}
+      }
+    },
+    "keys": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["provider", "source", "limit_usd", "limit_remaining_usd", "limit_reset", "usage_usd", "usage_daily_usd", "expires_at", "is_management_key"],
+        "properties": {
+          "provider": {"$ref": "#text"},
+          "source": {"enum": ["api_response"], "id": "bad-enum", "message": "a key reading comes from the provider's answer (D69)"},
+          "limit_usd": {"$ref": "#amount"},
+          "limit_remaining_usd": {"type": ["number", "null"]},
+          "limit_reset": {"$ref": "#nullable_text"},
+          "usage_usd": {"$ref": "#amount"},
+          "usage_daily_usd": {"$ref": "#amount"},
+          "expires_at": {"type": ["string", "null"], "format": "datetime", "id": "bad-ts"},
+          "is_management_key": {"const": false, "id": "management-key", "message": "a management key can create and delete keys; the harness never holds one (D68 (2)): delete it and make a plain key"}
+        }
+      }
+    },
+    "orchestrator": {"enum": ["human", "script", "claude-code", "codex", "antigravity-cli", "gemini-cli"], "id": "bad-enum"}
+  },
+  "record": {
+    "type": "object",
+    "required": ["schema_version", "record_type", "ts", "session_id", "actor", "machine", "project"],
+    "properties": {
+      "schema_version": {"const": 1, "id": "schema-version"},
+      "record_type": {"enum": ["session_start", "session_end", "usage_reading", "override", "estimate", "task", "attempt", "decision", "review"], "id": "bad-record-type"},
+      "ts": {"type": "string", "format": "datetime", "id": "bad-ts"},
+      "session_id": {"$ref": "#text"}, "actor": {"$ref": "#text"},
+      "machine": {"$ref": "#text"}, "project": {"$ref": "#text"},
+      "notes": {"type": ["string", "null"]},
+      "swap_used_mb": {"$ref": "#amount"}
+    },
+    "switch": {
+      "on": "record_type",
+      "cases": {
+        "session_start": {
+          "required": ["orchestrator", "model", "effort", "plan_usage", "goal"],
+          "properties": {
+            "orchestrator": {"$ref": "#orchestrator"},
+            "model": {"$ref": "#text"}, "effort": {"$ref": "#nullable_text"},
+            "plan_usage": {"$ref": "#plan_usage"}, "goal": {"$ref": "#text"},
+            "balances": {"$ref": "#balances"}
+          }
+        },
+        "session_end": {
+          "required": ["plan_usage", "deliverables", "concurrent_activity", "abrupt"],
+          "properties": {
+            "plan_usage": {"$ref": "#plan_usage"},
+            "deliverables": {"type": "array", "items": {"$ref": "#text"}},
+            "concurrent_activity": {"$ref": "#nullable_text"},
+            "abrupt": {"type": "boolean"},
+            "balances": {"$ref": "#balances"}
+          }
+        },
+        "usage_reading": {
+          "required": ["plan_usage", "balances"],
+          "properties": {
+            "plan_usage": {"$ref": "#plan_usage"},
+            "balances": {"$ref": "#balances"},
+            "keys": {"$ref": "#keys"}
+          }
+        },
+        "override": {
+          "required": ["provider", "window", "reason", "expires_at"],
+          "properties": {
+            "provider": {"$ref": "#text"}, "window": {"$ref": "#text"}, "reason": {"$ref": "#text"},
+            "expires_at": {"type": "string", "format": "datetime", "id": "bad-ts"}
+          }
+        },
+        "estimate": {
+          "required": ["estimate_id", "task_ids", "agents", "expected_tokens_floor", "basis", "approved_by", "approved_at"],
+          "properties": {
+            "estimate_id": {"$ref": "#text"},
+            "task_ids": {"type": "array", "min_items": 1, "items": {"$ref": "#text"}},
+            "agents": {"type": "integer", "minimum": 1},
+            "expected_tokens_floor": {"$ref": "#count"},
+            "basis": {"$ref": "#text"},
+            "approved_by": {"$ref": "#nullable_text"},
+            "approved_at": {"type": ["string", "null"], "format": "datetime", "id": "bad-ts"}
+          }
+        },
+        "task": {
+          "required": ["task_id", "spec", "family", "task_type", "routing", "review_tier", "estimate_id"],
+          "properties": {
+            "task_id": {"$ref": "#text"}, "spec": {"$ref": "#text"},
+            "family": {"enum": ["code", "research", "analysis", "planning", "spec", "review"], "id": "bad-enum"},
+            "task_type": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*\\Z"},
+            "routing": {
+              "type": "object",
+              "required": ["provider", "model_id", "spawn_alias", "effort", "engine", "override"],
+              "properties": {"override": {"type": "boolean"}}
+            },
+            "review_tier": {"enum": ["P0", "P1", "P2", "P3"], "id": "bad-enum"},
+            "estimate_id": {"$ref": "#nullable_text"}
+          }
+        },
+        "attempt": {
+          "required": ["task_id", "attempt", "engine", "model_reported", "usage", "cost", "gate", "outcome", "kill_rule", "same_error_as_previous", "coached_instead_of_killed"],
+          "properties": {
+            "task_id": {"$ref": "#text"},
+            "attempt": {"type": "integer", "minimum": 1, "maximum": 8, "id": "attempt-range", "message": "attempts run 1 to 8 (hard stop at 8)"},
+            "engine": {"$ref": "#text"}, "model_reported": {"$ref": "#nullable_text"},
+            "usage": {"$ref": "#usage"}, "cost": {"$ref": "#cost"},
+            "gate": {
+              "type": "object",
+              "required": ["verdict", "reason", "duration_ms"],
+              "properties": {
+                "verdict": {"enum": ["PASS", "FAIL", "ERROR"], "id": "bad-enum"},
+                "reason": {"$ref": "#nullable_text"},
+                "duration_ms": {"$ref": "#count"},
+                "signature": {"type": "string", "pattern": "^[0-9a-f]{16}\\Z", "id": "bad-signature", "message": "the error signature is 16 hex characters (D39)"}
+              }
+            },
+            "same_error_stated": {"type": "boolean"},
+            "same_error_count": {"type": ["integer", "null"], "minimum": 1},
+            "error_cycle": {"enum": [null, 2, 3], "id": "bad-enum"},
+            "outcome": {"enum": ["pass", "retry", "escalate", "kill", "abandon"], "id": "bad-enum"},
+            "kill_rule": {"enum": [null, "max_attempts", "same_error_3", "error_cycle"], "id": "bad-enum"},
+            "same_error_as_previous": {"type": ["boolean", "null"]},
+            "coached_instead_of_killed": {"type": "boolean"}
+          },
+          "if": {"properties": {"outcome": {"const": "pass"}}},
+          "then": {"properties": {"gate": {"properties": {"verdict": {"const": "PASS", "id": "pass-without-gate-pass", "message": "outcome pass needs a PASS gate verdict; a summary is never evidence"}}}}}
+        },
+        "decision": {
+          "required": ["decision_id", "kind", "primitive", "question_sha256", "options", "answer", "probabilities", "lobe", "fallbacks_used", "latency_ms", "cost", "outcome", "outcome_source"],
+          "properties": {
+            "decision_id": {"$ref": "#text"}, "kind": {"$ref": "#text"},
+            "primitive": {"enum": ["choice", "score", "yesno"], "id": "bad-enum"},
+            "question_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}\\Z", "id": "bad-hash", "message": "questions are stored as a sha256 hex digest, never as text"},
+            "lobe": {"$ref": "#text"},
+            "latency_ms": {"$ref": "#count"},
+            "cost": {"$ref": "#cost"}
+          }
+        },
+        "review": {
+          "required": ["task_id", "reviewer", "writer_provider", "tier", "minutes", "corrections"],
+          "properties": {
+            "task_id": {"$ref": "#text"},
+            "reviewer": {"type": "object", "required": ["person", "agent", "model", "provider"]},
+            "tier": {"enum": ["P0", "P1", "P2", "P3"], "id": "bad-enum"},
+            "minutes": {"$ref": "#amount"}
+          }
+        }
+      }
+    }
+  }
+}

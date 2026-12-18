@@ -1,0 +1,1 @@
+{"verdict": "PASS", "reason_contains": "appended attempt", "record": {"cost": {"basis": "metered", "spend_usd": 0.5, "provider": "anthropic-api"}}}

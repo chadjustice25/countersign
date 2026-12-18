@@ -1,0 +1,9 @@
+{
+ "providers": {
+  "google": {
+   "pace": {
+    "windows": null
+   }
+  }
+ }
+}

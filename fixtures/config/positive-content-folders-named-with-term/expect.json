@@ -1,0 +1,10 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "content ok",
+ "output_lacks": [
+  "zebrafish"
+ ],
+ "output_contains": [
+  "$HARNESS_CONFIG_HOME/content.json"
+ ]
+}

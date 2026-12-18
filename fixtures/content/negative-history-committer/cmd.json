@@ -1,0 +1,8 @@
+{
+ "argv": [
+  "check",
+  "--history"
+ ],
+ "git": true,
+ "committer_email": "pat@quokka-lab.invalid"
+}

@@ -1,0 +1,7 @@
+{
+ "verdict": "ERROR",
+ "reason_contains": "[nothing-read]",
+ "output_contains": [
+  "git tracks nothing at notes.txt"
+ ]
+}

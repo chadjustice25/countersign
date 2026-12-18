@@ -1,0 +1,65 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "PASS scoreboard",
+ "output_contains": [
+  "openrouter:key: $0.42 of $0.5 left (resets daily); used today $0.08; read 2026-10-24T17:00:00-07:00 (3 h ago) (the key's own figures, not the account balance)",
+  "expires 2027-01-22T00:00:00+00:00 (in 88.9 days)",
+  "openrouter:balance: $4.05",
+  "reserve $3: above it"
+ ],
+ "output_lacks": [
+  "WARN",
+  "EXPIRED",
+  "cap was spent"
+ ],
+ "json": [
+  [
+   [
+    "pace",
+    "openrouter:key",
+    "limit_remaining_usd"
+   ],
+   0.42
+  ],
+  [
+   [
+    "pace",
+    "openrouter:key",
+    "days_to_expiry"
+   ],
+   88.9
+  ],
+  [
+   [
+    "pace",
+    "openrouter:key",
+    "stopped"
+   ],
+   false
+  ],
+  [
+   [
+    "pace",
+    "openrouter:key",
+    "expiring"
+   ],
+   false
+  ],
+  [
+   [
+    "pace",
+    "openrouter:balance",
+    "estimate_usd"
+   ],
+   4.05
+  ],
+  [
+   [
+    "pace",
+    "openrouter:balance",
+    "stopped"
+   ],
+   false
+  ]
+ ]
+}

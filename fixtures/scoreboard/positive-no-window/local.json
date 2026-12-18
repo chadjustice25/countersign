@@ -1,0 +1,26 @@
+{
+ "providers": {
+  "google": {
+   "pace": {
+    "windows": {
+     "session": {
+      "stop_pct": 85
+     }
+    }
+   }
+  },
+  "anthropic": {
+   "pace": {
+    "windows": {
+     "weekly": {
+      "reset": {
+       "weekday": "friday",
+       "time": "11:00",
+       "zone": "America/Los_Angeles"
+      }
+     }
+    }
+   }
+  }
+ }
+}

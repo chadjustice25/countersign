@@ -1,0 +1,52 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "PASS scoreboard",
+ "output_contains": [
+  "OVER: propose scripts or another pool before fan-out on anthropic; OVER, overridden by Alex: a week on the harness (until 2026-10-30T11:00:00-07:00)",
+  "google:session: 90%",
+  "overrides (D65): 3 in the last 7 days (anthropic:weekly 2, google:session 1)"
+ ],
+ "json": [
+  [
+   [
+    "pace",
+    "anthropic:weekly",
+    "over"
+   ],
+   true
+  ],
+  [
+   [
+    "pace",
+    "anthropic:weekly",
+    "overridden",
+    "by"
+   ],
+   "Alex"
+  ],
+  [
+   [
+    "pace",
+    "google:session",
+    "overridden"
+   ],
+   "<missing>"
+  ],
+  [
+   [
+    "overrides",
+    "last_7_days"
+   ],
+   3
+  ],
+  [
+   [
+    "overrides",
+    "active",
+    "anthropic:weekly",
+    "reason"
+   ],
+   "a week on the harness"
+  ]
+ ]
+}

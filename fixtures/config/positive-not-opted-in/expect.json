@@ -1,0 +1,17 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "project ok (not opted in)",
+ "output_contains": [
+  "not in effect here"
+ ],
+ "json": [
+  [
+   [
+    "configs",
+    "project",
+    "in_effect"
+   ],
+   false
+  ]
+ ]
+}

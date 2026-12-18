@@ -1,0 +1,1 @@
+{"verdict": "FAIL", "reason_contains": "artifact-cites-no-urls: $.sources[0].url"}

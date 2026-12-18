@@ -1,0 +1,18 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "unknown-key x1",
+ "output_lacks": [
+  "zebrafish"
+ ],
+ "json": [
+  [
+   [
+    "configs",
+    "content",
+    "values",
+    "(other keys)"
+   ],
+   "<not shown>"
+  ]
+ ]
+}

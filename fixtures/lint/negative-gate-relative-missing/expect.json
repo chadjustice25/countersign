@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "gate.argv[0] checks/nope.sh (resolved to <project>/checks/nope.sh) does not exist"
+}

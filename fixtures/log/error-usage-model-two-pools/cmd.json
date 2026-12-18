@@ -1,0 +1,42 @@
+{
+ "argv": [
+  "start",
+  "--model",
+  "claude-opus-5-5",
+  "--goal",
+  "fixture goal",
+  "--usage",
+  "session=5",
+  "--usage",
+  "weekly=30"
+ ],
+ "env": {
+  "CLAUDECODE": "1",
+  "CLAUDE_EFFORT": "high"
+ },
+ "identity": {
+  "actor": "Alex",
+  "machine": "dev-host",
+  "plan": {
+   "provider": "anthropic",
+   "plan": "max"
+  }
+ },
+ "personal": {
+  "registry.json": {
+   "providers": {
+    "anthropic": {
+     "enabled": true,
+     "plan": "max",
+     "at_limit": "stop"
+    },
+    "anthropic-api": {
+     "enabled": true,
+     "balance": {
+      "reserve_usd": 5
+     }
+    }
+   }
+  }
+ }
+}

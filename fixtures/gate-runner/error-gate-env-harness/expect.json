@@ -1,0 +1,1 @@
+{"verdict": "ERROR", "reason_contains": "gate.env cannot name HARNESS_SPEC; the runner sets HARNESS_* itself"}

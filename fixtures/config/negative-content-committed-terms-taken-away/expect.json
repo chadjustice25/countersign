@@ -1,0 +1,7 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "committed-terms x1",
+ "output_lacks": [
+  "wombat"
+ ]
+}

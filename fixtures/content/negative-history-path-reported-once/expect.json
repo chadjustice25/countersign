@@ -1,0 +1,15 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "private-term-history x1",
+ "output_contains": [
+  "error history path <term 1> (tree "
+ ],
+ "json": [
+  [
+   [
+    "files"
+   ],
+   1
+  ]
+ ]
+}

@@ -1,0 +1,15 @@
+#!/usr/bin/env python3
+"""Entry point: `harness <verb> ...`. Python 3.11+, standard library only (docs/HARNESS_DESIGN.md §5, D42)."""
+import os
+import sys
+
+if sys.version_info < (3, 11):
+    sys.stderr.write("ERROR harness: needs Python 3.11 or later (D42); this is %d.%d.%d at %s\n"
+                     % (sys.version_info[:3] + (sys.executable,)))
+    sys.exit(3)
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from harnesslib.cli import main  # noqa: E402
+
+sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,2 @@
+#!/usr/bin/env bash
+echo "PASS fixture: a worker could have written this"

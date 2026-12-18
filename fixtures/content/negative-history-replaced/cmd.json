@@ -1,0 +1,22 @@
+{
+ "argv": [
+  "check",
+  "--history"
+ ],
+ "git": true,
+ "second_commit": {
+  "remove": [
+   "old.txt"
+  ],
+  "message": "remove the old notes"
+ },
+ "steps": [
+  {
+   "git": [
+    "replace",
+    "HEAD~1:old.txt",
+    "HEAD:README.md"
+   ]
+  }
+ ]
+}

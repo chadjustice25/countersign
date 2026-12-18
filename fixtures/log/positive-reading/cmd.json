@@ -1,0 +1,42 @@
+{
+ "argv": [
+  "reading",
+  "--usage",
+  "session=40@22:30",
+  "--usage",
+  "weekly=50",
+  "--balance",
+  "openrouter=4.05"
+ ],
+ "personal": {
+  "registry.json": {
+   "providers": {
+    "anthropic": {
+     "enabled": true,
+     "plan": "max",
+     "pace": {
+      "windows": {
+       "weekly": {
+        "reset": {
+         "weekday": "friday",
+         "time": "11:00",
+         "zone": "America/Los_Angeles"
+        }
+       }
+      }
+     }
+    },
+    "google": {
+     "enabled": true,
+     "plan": "pro"
+    },
+    "openrouter": {
+     "enabled": true,
+     "balance": {
+      "reserve_usd": 1.0
+     }
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,34 @@
+"""JSON as the standard defines it: no NaN, no Infinity, no number too large to be finite (I03, RV).
+
+Python's json module reads `NaN`, `Infinity` and `-Infinity` as an extension, and reads
+`1e999` as infinity; it also writes them back out. A non-finite number passes every
+`minimum` and `maximum` comparison (NaN compares false both ways), so it would slip past the
+rule engine and into the evidence log. Every place the harness reads JSON that a person or a
+worker wrote uses `loads` here, and every place it writes a record uses `dumps`.
+"""
+from __future__ import annotations
+
+import json
+import math
+from typing import Any
+
+
+def _no_constant(name: str) -> Any:
+    raise ValueError(f"{name} is not a JSON number")
+
+
+def _finite(text: str) -> float:
+    value = float(text)
+    if not math.isfinite(value):
+        raise ValueError(f"{text} is too large to be a finite number")
+    return value
+
+
+def loads(text: str) -> Any:
+    """json.loads, refusing NaN, Infinity and numbers that overflow to infinity (ValueError)."""
+    return json.loads(text, parse_constant=_no_constant, parse_float=_finite)
+
+
+def dumps(obj: Any, **kwargs: Any) -> str:
+    """json.dumps, refusing to write a non-finite number (ValueError)."""
+    return json.dumps(obj, allow_nan=False, **kwargs)

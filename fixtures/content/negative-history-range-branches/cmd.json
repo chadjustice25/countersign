@@ -1,0 +1,9 @@
+{
+ "argv": [
+  "check",
+  "--history",
+  "--range=--branches"
+ ],
+ "git": true,
+ "message": "about zebrafish"
+}

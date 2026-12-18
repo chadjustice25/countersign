@@ -1,0 +1,13 @@
+{
+ "argv": [
+  "check",
+  "--history"
+ ],
+ "git": true,
+ "second_commit": {
+  "remove": [
+   "logs/2026_zebrafish_run.txt"
+  ],
+  "message": "remove a log"
+ }
+}

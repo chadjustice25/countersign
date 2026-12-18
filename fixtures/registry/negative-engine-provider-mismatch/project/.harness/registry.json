@@ -1,0 +1,10 @@
+{
+ "lanes": {
+  "x": {
+   "engine": "claude-code-agent",
+   "model": "z-ai/glm-5.2",
+   "effort": null,
+   "use_for": "fixture"
+  }
+ }
+}

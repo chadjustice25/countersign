@@ -1,0 +1,5 @@
+{
+ "verdict": "ERROR",
+ "reason_contains": "reading the Keychain entry service harness-openrouter, account harness failed: security exited 51",
+ "requests": []
+}

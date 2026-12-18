@@ -1,0 +1,25 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "private-term-path x1",
+ "output_contains": [
+  "error logs/2026_<term 1>_run.txt: term 1 [private-term-path]"
+ ],
+ "json": [
+  [
+   [
+    "hits",
+    0,
+    "where"
+   ],
+   "logs/2026_<term 1>_run.txt"
+  ],
+  [
+   [
+    "hits",
+    0,
+    "line"
+   ],
+   null
+  ]
+ ]
+}

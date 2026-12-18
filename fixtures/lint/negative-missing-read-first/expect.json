@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "read_first 'docs/missing.md' does not exist"
+}

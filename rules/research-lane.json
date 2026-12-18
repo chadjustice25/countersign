@@ -1,0 +1,87 @@
+{
+  "name": "research-lane",
+  "version": 1,
+  "description": "Product records from a research lane. Contract: docs/harness/CONTRACTS.md §5; schema source: docs/evidence/mapping-run-2026-10-23/BRIEF.md.",
+  "format": "json-array",
+  "unique": [{"field": "id", "id": "duplicate-id"}],
+  "defs": {
+    "nullable_date": {"type": ["string", "null"], "format": "date", "id": "bad-date"},
+    "url": {"type": "string", "format": "url", "id": "bad-url"},
+    "source": {"type": "string", "pattern": "^(https?://|file:///|/|\\.{1,2}/|[A-Za-z0-9_-]+/).+", "id": "bad-source", "message": "a source is a web URL or a local file path (file:///, absolute, ./ or repo-relative like docs/x.md); scores still need web URLs (D22, D23)"},
+    "score": {
+      "type": "object",
+      "required": ["score", "confidence", "evidence", "source_urls"],
+      "properties": {
+        "score": {"type": ["integer", "null"], "minimum": 0, "maximum": 5, "id": "score-range", "message": "score is an integer 0 to 5, or null when unverified"},
+        "confidence": {"enum": ["high", "medium", "low", null], "id": "bad-enum"},
+        "evidence": {"type": ["string", "null"]},
+        "source_urls": {"type": "array", "items": {"$ref": "#url"}}
+      },
+      "if": {"required": ["score"], "properties": {"score": {"type": "integer"}}},
+      "then": {
+        "id": "score-needs-source",
+        "message": "a non-null score needs non-empty source_urls and evidence; unverified or not applicable is null",
+        "required": ["source_urls", "evidence"],
+        "properties": {
+          "source_urls": {"type": "array", "min_items": 1},
+          "evidence": {"type": "string", "min_length": 1}
+        }
+      }
+    }
+  },
+  "record": {
+    "type": "object",
+    "required": ["id", "name", "url", "repo_url", "category", "tier", "summary", "facts", "scores", "lessons", "techniques", "sources", "not_verified"],
+    "properties": {
+      "id": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*\\Z", "id": "bad-id", "message": "id is a lowercase hyphen slug"},
+      "name": {"type": "string", "min_length": 1},
+      "url": {"type": ["string", "null"], "format": "url", "id": "bad-url"},
+      "repo_url": {"type": ["string", "null"], "format": "url", "id": "bad-url"},
+      "category": {"enum": ["app", "oss_generator", "planet_sim", "library", "engine_asset", "algorithm", "writeup", "other"], "id": "bad-enum"},
+      "tier": {"enum": ["full", "light"], "id": "bad-enum"},
+      "facts": {
+        "type": "object",
+        "required": ["status", "license", "geometry", "scale"],
+        "properties": {
+          "status": {
+            "type": "object",
+            "required": ["state"],
+            "properties": {
+              "state": {"enum": ["active", "maintained", "stale", "abandoned", "unknown"], "id": "bad-enum"},
+              "last_release": {"$ref": "#nullable_date"},
+              "last_commit": {"$ref": "#nullable_date"}
+            }
+          },
+          "license": {
+            "type": "object",
+            "required": ["borrowability"],
+            "properties": {
+              "borrowability": {"enum": ["permissive", "copyleft_conditional", "share_alike_content", "noncommercial", "proprietary", "no_license_stated", "unclear"], "id": "bad-enum"}
+            }
+          },
+          "geometry": {"enum": ["flat", "hex", "sphere", "mixed", "unknown"], "id": "bad-enum"},
+          "scale": {"enum": ["world", "regional", "multi", "unknown"], "id": "bad-enum"}
+        }
+      },
+      "scores": {
+        "type": "object",
+        "required": ["terrain", "hydrology", "climate", "gis", "human", "integrability", "game_map", "worldbuilding_ai", "output_quality", "community"],
+        "additional_properties": false,
+        "properties": {
+          "terrain": {"$ref": "#score"}, "hydrology": {"$ref": "#score"}, "climate": {"$ref": "#score"},
+          "gis": {"$ref": "#score"}, "human": {"$ref": "#score"}, "integrability": {"$ref": "#score"},
+          "game_map": {"$ref": "#score"}, "worldbuilding_ai": {"$ref": "#score"},
+          "output_quality": {"$ref": "#score"}, "community": {"$ref": "#score"}
+        }
+      },
+      "sources": {
+        "type": "array",
+        "items": {
+          "type": "object", "required": ["url"],
+          "properties": {"url": {"$ref": "#source"}, "commit": {"type": ["string", "null"], "pattern": "^[0-9a-f]{7,40}\\Z", "id": "bad-commit"}, "sha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}\\Z", "id": "bad-hash"}},
+          "repo_source": {"path": "url", "commit": "commit", "require_urls": true}
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,4 @@
+{
+ "verdict": "ERROR",
+ "reason_contains": "could not reach openrouter (ConnectionRefusedError)"
+}

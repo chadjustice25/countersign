@@ -1,0 +1,13 @@
+{
+ "argv": [
+  "start",
+  "--model",
+  "gpt-6-astra",
+  "--goal",
+  "g",
+  "--orchestrator",
+  "codex",
+  "--usage",
+  "openai/pro:weekly=unknown"
+ ]
+}

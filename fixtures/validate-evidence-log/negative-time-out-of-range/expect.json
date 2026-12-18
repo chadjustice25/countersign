@@ -1,0 +1,1 @@
+{"verdict": "FAIL", "reason_contains": "bad-ts x1", "output_contains": ["24:30:00-07:00 has a time of day out of range"]}

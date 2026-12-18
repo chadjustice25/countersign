@@ -1,0 +1,4 @@
+{
+ "verdict": "ERROR",
+ "reason_contains": "ERROR registry: cannot remove .claude/agents/harness-retired-lane.md: Permission denied; 0 lane file(s) written, 0 of 1 removed before it"
+}

@@ -1,0 +1,1 @@
+{"verdict": "PASS", "reason_contains": "PASS fixture: the result line after 200 KB of output", "output_contains": ["only the last 4096 were kept (gate config output.max_bytes, I11)", "filler line 02000"], "output_lacks": ["filler line 00001"]}

@@ -1,0 +1,680 @@
+"""`harness registry [show|sync]`: the providers, engines, models and lanes the harness can use (D48).
+
+Adding a model or a provider is a data change, never a code change. Three layers, read by
+the shared loader (harnesslib/config.py; `harness config show registry` shows each value's layer):
+  harness   harness/policy/registry.json (or HARNESS_POLICY_DIR): enables no provider (D56)
+  project   <project root>/.harness/registry.json, committed with the project
+  personal  ~/.config/harness/registry.json (or HARNESS_CONFIG_HOME), never committed:
+            what this person's subscriptions and keys allow (enabled, plan, window resets,
+            a balance reserve)
+A personal layer may add entries, but may not change a guard field an earlier layer set
+(D63): a model's choose or provider (matched by exact ID), a provider's billing or
+spend_needs_approval or key (where the key is read from and sent to). Such a layer FAILs the check (personal-loosens) and is not applied.
+
+Sections: `providers` (billing plan or metered; enabled; metered needs spend approval; optional plan,
+the plan's name in usage readings, e.g. max; and how it is paced, read by the scoreboard (D52,
+D66, D67): pace {windows: {name: {kind weekly|daily|rolling, reset {weekday, time HH:MM, zone}
+(weekly; daily has no weekday), hours (rolling), slack_pct (the D19 line), stop_pct}}} for a plan
+pool, balance {reserve_usd, max_age_days} for a prepaid metered account, or unpaced: "<reason>";
+optional key {keychain {service, account}, url https, timeout_s, expiry_warn_days}: the harness's
+own API key, read with `harness log reading --key <provider>`, D68, D69; at_limit, what an enabled
+plan does at its limit (D83): "stop", or {"spill_to": "<metered provider with a balance>"}, which
+makes use past the plan's stop level metered spend that needs the person's go, D6), optional price_max_age_days at the top (default 30),
+`engines` (how a lane runs: native or scripted; which providers; built or planned),
+`models` (keyed by the exact ID the engine is given, or by any unique name with that ID in
+`id`; provider, the pool that bills it; vendor, who trained it, default the provider, for
+review routing; alias, efforts, status, choose policy or person; a metered model's
+price_usd_per_mtok {input, output, cached_input, cache_write} with price_source and
+price_checked YYYY-MM-DD), `lanes` (engine, model, effort, use_for; optional prompt, a file
+beside the layer that names it, and agent: extra subagent frontmatter). A lane is runnable
+here when its provider is enabled, its engine is built and its model is active: an unverified
+model (its ID, efforts or prices not yet checked against the vendor's own documentation) is
+refused with the reason, as a retired one is (D86). One model ID may sit on two providers (a
+plan pool and an API pool); then the pool is never guessed from the ID (D82): the lookup
+answers unknown, and a reading or a spend names its provider.
+
+Checks, each with an id a control can assert: bad-version, bad-shape, bad-name, bad-billing,
+metered-without-approval, bad-reset, bad-pace, bad-key, moved-key, unpaced-provider, limit-unstated, bad-limit, bad-price, bad-kind, bad-status, unknown-provider, alias-not-id, bad-effort,
+bad-choose, duplicate-id, unknown-engine, unknown-model, engine-provider-mismatch, native-needs-effort,
+person-only-model, retired-model, bad-prompt, personal-loosens; warnings unverified-model, price-stale.
+
+`sync` renders each native lane whose engine is built to <project>/.claude/agents/harness-<lane>.md
+with the exact model ID and effort in its frontmatter (D41), and removes generated files whose
+lane is gone; a file without the generated marker is never touched. It reads the committed
+layers only (D64): the files are committed, so they never depend on whose machine ran it, and
+whether a lane's provider is enabled for a person is decided when a lane is chosen. `sync
+--check` changes nothing and FAILs when the files differ from what `sync` would write. A lane
+file `sync` cannot write or remove (a sandbox that refuses .claude/agents/, a folder that is a
+file) is ERROR, exit 3, with the count written before it, never a traceback.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import sys
+from datetime import date, datetime, timedelta
+from typing import Any, Dict, List, Optional, Tuple
+
+from harnesslib import config
+from harnesslib import result as r
+from harnesslib.config import Finding, LoadError, merge  # noqa: F401  (LoadError, merge: for callers)
+from harnesslib.repo import find_root
+
+HARNESS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DEFAULT_PROMPT = os.path.join(HARNESS_DIR, "policy", "lane-prompt.md")
+VERSION = 1
+NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+EFFORTS = ("low", "medium", "high", "xhigh", "max")
+NOT_IDS = {"inherit", "best", "default", "sonnet", "opus", "haiku", "fable"}  # what the spawn tool takes, not IDs
+AGENT_PREFIX = "harness-"
+MARKER = "# Generated by `harness registry sync`"
+AGENT_KEYS = {"tools", "disallowedTools", "maxTurns", "permissionMode", "skills", "isolation", "color",
+              "background", "omitClaudeMd", "memory"}
+
+
+GUARDS = {"providers": ("billing", "spend_needs_approval", "key"), "models": ("choose", "provider")}  # D63
+
+
+def config_prepare(data: Dict[str, Any], layer_dir: str) -> None:
+    """Each lane remembers which layer's directory its `prompt` is relative to."""
+    for lane in (data.get("lanes") or {}).values() if isinstance(data.get("lanes"), dict) else []:
+        if isinstance(lane, dict) and isinstance(lane.get("prompt"), str):
+            lane["_prompt_base"] = layer_dir
+
+
+def config_personal_check(committed: Dict[str, Any], personal: Dict[str, Any],
+                          merged: Dict[str, Any]) -> List[Finding]:
+    """A personal layer may not change a guard field an earlier layer set (D63)."""
+    out: List[Finding] = []
+    before, after = (merged_section(committed, "providers"), merged_section(merged, "providers"))
+    for key, p in before.items():
+        for field in GUARDS["providers"]:
+            if key in after and after[key].get(field) != p.get(field):
+                out.append(Finding("personal-loosens", f"providers.{key}.{field}",
+                                   f"a personal layer may not change {field} ({json.dumps(p.get(field))} -> "
+                                   f"{json.dumps(after[key].get(field))}); it is a guard, changed in a commit (D63)"))
+    earlier = merged_section(committed, "models")
+    by_id: Dict[str, List[Dict[str, Any]]] = {}
+    for k, m in earlier.items():
+        by_id.setdefault(model_id(k, m), []).append(m)
+    for key, m in merged_section(merged, "models").items():
+        # An entry is held to the earlier entry of its own key; a new key, to the earlier entries of its
+        # ID, and it may match any one of them, since one ID may sit on two providers (D82, RV-7).
+        olds = [earlier[key]] if key in earlier else by_id.get(model_id(key, m), [])
+        if not olds or any(all(m.get(f) == o.get(f) for f in GUARDS["models"]) for o in olds):
+            continue
+        old = olds[0]
+        for field in GUARDS["models"]:
+            if m.get(field) != old.get(field):
+                out.append(Finding("personal-loosens", f"models.{key}.{field}",
+                                   f"a personal layer may not change the {field} of {model_id(key, m)} "
+                                   f"({json.dumps(old.get(field))} -> {json.dumps(m.get(field))}); "
+                                   "it is a guard, changed in a commit (D63)"))
+    return out
+
+
+def merged_section(reg: Dict[str, Any], name: str) -> Dict[str, Dict[str, Any]]:
+    val = reg.get(name)
+    return {k: e for k, e in val.items() if isinstance(e, dict)} if isinstance(val, dict) else {}
+
+
+def load(root: str) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
+    """The registry in effect (a personal layer that breaks a rule is left out), and its layers."""
+    loaded = config.load("registry", root)
+    if loaded.personal_error:
+        raise LoadError(loaded.personal_error)
+    return loaded.values, loaded.layers
+
+
+def section(reg: Dict[str, Any], name: str, out: List[Finding]) -> Dict[str, Dict[str, Any]]:
+    val = reg.get(name, {})
+    if not isinstance(val, dict):
+        out.append(Finding("bad-shape", name, "must be an object keyed by name"))
+        return {}
+    good = {}
+    for key, entry in val.items():
+        if not isinstance(entry, dict):
+            out.append(Finding("bad-shape", f"{name}.{key}", "must be an object"))
+        else:
+            good[key] = entry
+    return good
+
+
+def one_of(out: List[Finding], fid: str, where: str, val: Any, allowed: Tuple[Any, ...]) -> None:
+    if val not in allowed:
+        out.append(Finding(fid, where, f"{json.dumps(val)} is not one of {', '.join(map(str, allowed))}"))
+
+
+def config_check(reg: Dict[str, Any]) -> List[Finding]:
+    return check(reg)
+
+
+def check(reg: Dict[str, Any]) -> List[Finding]:
+    out: List[Finding] = []
+    if reg.get("registry_version") != VERSION:
+        out.append(Finding("bad-version", "registry_version", f"must be {VERSION}"))
+    if "price_max_age_days" in reg and not (is_number(reg["price_max_age_days"]) and reg["price_max_age_days"] > 0):
+        out.append(Finding("bad-price", "price_max_age_days", "a number of days above 0"))
+    providers = section(reg, "providers", out)
+    engines = section(reg, "engines", out)
+    models = section(reg, "models", out)
+    lanes = section(reg, "lanes", out)
+    for key, p in providers.items():
+        where = f"providers.{key}"
+        if not NAME_RE.match(key):
+            out.append(Finding("bad-name", where, "provider names are lowercase slugs"))
+        one_of(out, "bad-billing", f"{where}.billing", p.get("billing"), ("plan", "metered"))
+        if not isinstance(p.get("enabled"), bool):
+            out.append(Finding("bad-shape", f"{where}.enabled", "must be true or false"))
+        if "plan" in p and not (isinstance(p["plan"], str) and NAME_RE.match(p["plan"])):
+            out.append(Finding("bad-name", f"{where}.plan", "a plan name is a lowercase slug, e.g. max"))
+        if p.get("billing") == "metered" and p.get("spend_needs_approval") is not True:
+            out.append(Finding("metered-without-approval", where,
+                               "a metered provider needs spend_needs_approval: true (D6)"))
+        out.extend(pace_findings(where, p))
+        out.extend(limit_findings(where, p, providers))
+        if "key" in p:
+            out.extend(key_findings(f"{where}.key", p["key"]))
+    for key, e in engines.items():
+        where = f"engines.{key}"
+        if not NAME_RE.match(key):
+            out.append(Finding("bad-name", where, "engine names are lowercase slugs"))
+        one_of(out, "bad-kind", f"{where}.kind", e.get("kind"), ("native", "scripted"))
+        one_of(out, "bad-status", f"{where}.status", e.get("status"), ("built", "planned"))
+        provs = e.get("providers")
+        if not isinstance(provs, list) or not provs:
+            out.append(Finding("bad-shape", f"{where}.providers", "must be a non-empty list"))
+        else:
+            for p in provs:
+                if p not in providers:
+                    out.append(Finding("unknown-provider", f"{where}.providers", f"no provider '{p}'"))
+    seen: Dict[Tuple[Any, str], str] = {}
+    for key, m in models.items():
+        where = f"models.{key}"
+        if m.get("provider") not in providers:
+            out.append(Finding("unknown-provider", f"{where}.provider", f"no provider '{m.get('provider')}'"))
+        mid = model_id(key, m)
+        if mid in NOT_IDS or mid == m.get("alias"):
+            out.append(Finding("alias-not-id", where, f"'{mid}' is an alias; models are keyed by exact ID (D41)"))
+        if (m.get("provider"), mid) in seen:
+            out.append(Finding("duplicate-id", where, f"{m.get('provider')} already has '{mid}' as {seen[(m.get('provider'), mid)]}"))
+        seen[(m.get("provider"), mid)] = key
+        efforts = m.get("efforts")
+        if not isinstance(efforts, list) or any(x not in EFFORTS for x in efforts):
+            out.append(Finding("bad-effort", f"{where}.efforts", f"must be a list drawn from {', '.join(EFFORTS)}"))
+        one_of(out, "bad-status", f"{where}.status", m.get("status"), ("active", "unverified", "retired"))
+        one_of(out, "bad-choose", f"{where}.choose", m.get("choose"), ("policy", "person"))
+        if "vendor" in m and not (isinstance(m["vendor"], str) and NAME_RE.match(m["vendor"])):
+            out.append(Finding("bad-name", f"{where}.vendor", "a vendor is a lowercase slug, e.g. anthropic"))
+        out.extend(price_findings(where, m, reg.get("price_max_age_days", PRICE_MAX_AGE_DAYS)))
+    for key, lane in lanes.items():
+        where = f"lanes.{key}"
+        if not NAME_RE.match(key):
+            out.append(Finding("bad-name", where, "lane names are lowercase slugs"))
+        engine, model = engines.get(lane.get("engine")), models.get(lane.get("model"))
+        if engine is None:
+            out.append(Finding("unknown-engine", f"{where}.engine", f"no engine '{lane.get('engine')}'"))
+        if model is None:
+            out.append(Finding("unknown-model", f"{where}.model", f"no model '{lane.get('model')}'"))
+        if engine is None or model is None:
+            continue
+        if model.get("provider") not in (engine.get("providers") or []):
+            out.append(Finding("engine-provider-mismatch", where,
+                               f"engine {lane['engine']} does not run {model.get('provider')} models"))
+        effort, allowed = lane.get("effort"), model.get("efforts") or []
+        if allowed and effort not in allowed:
+            out.append(Finding("bad-effort", f"{where}.effort", f"{json.dumps(effort)} is not an effort "
+                               f"{lane['model']} takes ({', '.join(allowed)})"))
+        elif not allowed and effort is not None:
+            out.append(Finding("bad-effort", f"{where}.effort", f"{lane['model']} takes no effort setting; use null"))
+        if engine.get("kind") == "native" and effort is None:
+            out.append(Finding("native-needs-effort", where, "a native lane pins its effort, or the session's leaks in (D41)"))
+        if model.get("choose") == "person":
+            out.append(Finding("person-only-model", where, f"{lane['model']} is chosen only by a person, per task, "
+                               "never by a lane (D14)"))
+        if model.get("status") == "retired":
+            out.append(Finding("retired-model", where, f"{lane['model']} is retired"))
+        elif model.get("status") == "unverified":
+            out.append(Finding("unverified-model", where, f"{lane['model']} is unverified; check its ID before use",
+                               "warning"))
+        if "prompt" in lane and not os.path.isfile(prompt_path(lane)):
+            out.append(Finding("bad-prompt", f"{where}.prompt", f"no prompt file {prompt_path(lane)}"))
+        agent = lane.get("agent") or {}
+        extra = set(agent) - AGENT_KEYS if isinstance(agent, dict) else {"(not an object)"}
+        if extra:
+            out.append(Finding("bad-shape", f"{where}.agent", f"unsupported frontmatter {', '.join(sorted(extra))}"))
+    return out
+
+
+WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+WINDOW_KINDS = ("weekly", "daily", "rolling")
+WINDOW_KEYS = {"kind", "reset", "hours", "slack_pct", "stop_pct", "notes"}
+BALANCE_KEYS = {"reserve_usd", "max_age_days", "notes"}
+KEY_KEYS = {"keychain", "url", "timeout_s", "expiry_warn_days", "notes"}
+PRICE_KEYS = ("input", "output", "cached_input", "cache_write")
+PRICE_MAX_AGE_DAYS = 30
+MOVED = {"weekly_reset": "pace.windows.weekly.reset", "pace.slack_pct": "pace.windows.weekly.slack_pct",
+         "pace.session_stop_pct": "pace.windows.session.stop_pct"}  # D67
+
+
+def is_number(x: Any) -> bool:
+    return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+
+def pace_findings(where: str, p: Dict[str, Any]) -> List[Finding]:
+    """How a provider is paced (D52, D66, D67): pace windows (plan pools), balance (prepaid metered
+    accounts) or unpaced with a reason; an enabled provider that says none FAILs."""
+    out: List[Finding] = []
+    pace, balance, unpaced = p.get("pace"), p.get("balance"), p.get("unpaced")
+    old = [k for k in ("weekly_reset",) if k in p]
+    old += [f"pace.{k}" for k in ("slack_pct", "session_stop_pct") if isinstance(pace, dict) and k in pace]
+    for key in old:
+        out.append(Finding("moved-key", f"{where}.{key}", f"moved to {where}.{MOVED[key]} (D67)"))
+    if "spend" in p:
+        out.append(Finding("bad-pace", f"{where}.spend", "a budget per period is designed, not built (D66); "
+                           "a prepaid account uses balance"))
+    forms = [name for name, val in (("pace", pace), ("balance", balance), ("unpaced", unpaced)) if val is not None]
+    if p.get("enabled") is True and not forms:
+        out.append(Finding("unpaced-provider", where, "an enabled provider says how it is paced: pace (a plan's "
+                           "usage windows), balance (a prepaid account) or unpaced with a reason (D52)"))
+    if len(forms) > 1:
+        out.append(Finding("bad-pace", where, f"one pace form, not {' and '.join(forms)}"))
+    if unpaced is not None and not (isinstance(unpaced, str) and unpaced.strip()):
+        out.append(Finding("bad-pace", f"{where}.unpaced", "the reason it needs no pacing, as text"))
+    if pace is not None:
+        if p.get("billing") == "metered":
+            out.append(Finding("bad-pace", f"{where}.pace", "usage windows are for plan pools; a metered "
+                               "provider uses balance (D66)"))
+        windows = pace.get("windows") if isinstance(pace, dict) else None
+        if not isinstance(pace, dict) or set(pace) - {"windows", "slack_pct", "session_stop_pct", "notes"} \
+                or not isinstance(windows, dict) or not windows:
+            out.append(Finding("bad-pace", f"{where}.pace", "needs windows: an object of named windows (D67)"))
+            windows = {}
+        for name, w in windows.items():
+            out.extend(window_findings(f"{where}.pace.windows.{name}", name, w))
+    if balance is not None:
+        if p.get("billing") != "metered":
+            out.append(Finding("bad-pace", f"{where}.balance", "a balance paces a metered provider (D66)"))
+        if not isinstance(balance, dict) or set(balance) - BALANCE_KEYS:
+            out.append(Finding("bad-pace", f"{where}.balance", f"keys are {', '.join(sorted(BALANCE_KEYS))}"))
+        else:
+            if "reserve_usd" in balance and not (is_number(balance["reserve_usd"]) and balance["reserve_usd"] >= 0):
+                out.append(Finding("bad-pace", f"{where}.balance.reserve_usd", "dollars, 0 or more"))
+            if "max_age_days" in balance and not (is_number(balance["max_age_days"]) and balance["max_age_days"] > 0):
+                out.append(Finding("bad-pace", f"{where}.balance.max_age_days", "a number of days above 0"))
+    return out
+
+
+def limit_findings(where: str, p: Dict[str, Any], providers: Dict[str, Dict[str, Any]]) -> List[Finding]:
+    """What an enabled plan does at its limit (D83): it stops, or it spills to a named prepaid
+    balance. Without this the harness would show "plan" while credit was being spent."""
+    limit = p.get("at_limit")
+    if limit is None:
+        if p.get("billing") == "plan" and p.get("enabled") is True:
+            return [Finding("limit-unstated", where, 'an enabled plan says what happens at its limit: "at_limit": '
+                            '"stop", or {"spill_to": "<metered provider with a balance>"} (D83)')]
+        return []
+    if p.get("billing") != "plan":
+        return [Finding("bad-limit", f"{where}.at_limit", "at_limit is for plan pools; a metered provider's limit "
+                        "is its balance (D66)")]
+    if limit == "stop":
+        return []
+    target = limit.get("spill_to") if isinstance(limit, dict) and set(limit) == {"spill_to"} else None
+    if not isinstance(target, str):
+        return [Finding("bad-limit", f"{where}.at_limit", 'must be "stop" or {"spill_to": "<provider>"} (D83)')]
+    dest = providers.get(target)
+    if not isinstance(dest, dict) or dest.get("billing") != "metered" or not isinstance(dest.get("balance"), dict):
+        return [Finding("bad-limit", f"{where}.at_limit.spill_to", f"{target!r} is not a metered provider with a "
+                        "balance; spill-over is paid credit, paced by its balance (D83, D66)")]
+    return []
+
+
+def key_findings(where: str, k: Any) -> List[Finding]:
+    """The harness's own API key (D68): which Keychain entry holds it and where it is sent."""
+    if not isinstance(k, dict) or set(k) - KEY_KEYS:
+        return [Finding("bad-key", where, f"keys are {', '.join(sorted(KEY_KEYS))}")]
+    out: List[Finding] = []
+    chain = k.get("keychain")
+    if not (isinstance(chain, dict) and set(chain) == {"service", "account"}
+            and all(isinstance(x, str) and NAME_RE.match(x) for x in chain.values())):
+        out.append(Finding("bad-key", f"{where}.keychain", "service and account, each a lowercase slug"))
+    if not (isinstance(k.get("url"), str) and k["url"].startswith("https://")):
+        out.append(Finding("bad-key", f"{where}.url", "an https:// URL: the key is sent there"))
+    if not (is_number(k.get("timeout_s")) and 0 < k["timeout_s"] <= 120):
+        out.append(Finding("bad-key", f"{where}.timeout_s", "seconds, above 0 and at most 120"))
+    if not (is_number(k.get("expiry_warn_days")) and k["expiry_warn_days"] >= 0):
+        out.append(Finding("bad-key", f"{where}.expiry_warn_days", "a number of days, 0 or more"))
+    return out
+
+
+def window_findings(where: str, name: str, w: Any) -> List[Finding]:
+    if not NAME_RE.match(name):
+        return [Finding("bad-name", where, "window names are lowercase slugs, e.g. weekly, session")]
+    if not isinstance(w, dict) or set(w) - WINDOW_KEYS:
+        return [Finding("bad-pace", where, f"a window's keys are {', '.join(sorted(WINDOW_KEYS))}")]
+    out: List[Finding] = []
+    kind = w.get("kind")
+    one_of(out, "bad-pace", f"{where}.kind", kind, WINDOW_KINDS)
+    for key in ("slack_pct", "stop_pct"):
+        if key in w and not (is_number(w[key]) and 0 <= w[key] <= 100):
+            out.append(Finding("bad-pace", f"{where}.{key}", "a number 0 to 100"))
+    if kind == "rolling":
+        if not (is_number(w.get("hours")) and 0 < w["hours"] <= 24 * 7):
+            out.append(Finding("bad-pace", f"{where}.hours", "a rolling window needs hours, above 0"))
+        if "reset" in w:
+            out.append(Finding("bad-pace", f"{where}.reset", "a rolling window's reset moves; it comes with the "
+                               "reading (--usage session=40@16:06), not from config (D67)"))
+        if "slack_pct" in w:
+            out.append(Finding("bad-pace", f"{where}.slack_pct", "a pace line needs a fixed reset; a rolling "
+                               "window takes stop_pct only"))
+    elif kind in ("weekly", "daily"):
+        if "hours" in w:
+            out.append(Finding("bad-pace", f"{where}.hours", f"hours is for rolling windows, not {kind}"))
+        if "reset" in w and window_reset(w) is None:  # absent: unknown until the person sets it (D52)
+            need = "weekday (monday..sunday), " if kind == "weekly" else ""
+            out.append(Finding("bad-reset", f"{where}.reset", f"needs {need}time HH:MM and a zone name from the tz "
+                               "database, e.g. America/Los_Angeles"))
+    return out
+
+
+def window_reset(w: Dict[str, Any]) -> Optional[Tuple[Any, Optional[int], int, int]]:
+    """(tzinfo, weekday 0-6 or None for daily, hour, minute) from a weekly or daily window's reset,
+    or None if absent or invalid."""
+    spec = w.get("reset")
+    if not isinstance(spec, dict):
+        return None
+    weekday: Optional[int] = None
+    if w.get("kind") == "weekly":
+        if spec.get("weekday") not in WEEKDAYS:
+            return None
+        weekday = WEEKDAYS.index(spec["weekday"])
+    elif "weekday" in spec:
+        return None
+    m = re.match(r"^([01]\d|2[0-3]):([0-5]\d)$", str(spec.get("time", "")))
+    if not m or not isinstance(spec.get("zone"), str):
+        return None
+    try:
+        from zoneinfo import ZoneInfo
+        tz = ZoneInfo(spec["zone"])
+    except Exception:  # unknown zone name, or no tz database on this machine
+        return None
+    return tz, weekday, int(m.group(1)), int(m.group(2))
+
+
+def last_reset(w: Dict[str, Any], t: datetime) -> Optional[datetime]:
+    """A weekly or daily window's latest reset at or before t, or None if its reset is unknown."""
+    spec = window_reset(w)
+    if spec is None:
+        return None
+    tz, weekday, hour, minute = spec
+    local = t.astimezone(tz)
+    back = (local.weekday() - weekday) % 7 if weekday is not None else 0
+    reset = (local - timedelta(days=back)).replace(hour=hour, minute=minute, second=0, microsecond=0)
+    if reset > local:
+        reset -= timedelta(days=7 if weekday is not None else 1)
+    return reset
+
+
+def next_reset(w: Dict[str, Any], t: datetime) -> Optional[datetime]:
+    last = last_reset(w, t)
+    return None if last is None else last + timedelta(days=7 if w.get("kind") == "weekly" else 1)
+
+
+def providers_of_model(reg: Dict[str, Any], model: Optional[str]) -> List[str]:
+    """Every provider with an entry for a model, matched by registry key or exact ID, in entry order."""
+    models = reg.get("models") if isinstance(reg.get("models"), dict) and model else {}
+    out: List[str] = []
+    for key, entry in models.items():
+        if isinstance(entry, dict) and model in (key, model_id(key, entry)) and isinstance(entry.get("provider"), str) \
+                and entry["provider"] not in out:
+            out.append(entry["provider"])
+    return out
+
+
+def provider_of_model(reg: Dict[str, Any], model: Optional[str]) -> Optional[str]:
+    """The provider that bills a model, or None when unknown: no entry, or entries on more than
+    one provider, since the pool is set by how the engine is signed in, not by the model (D82)."""
+    found = providers_of_model(reg, model)
+    return found[0] if len(found) == 1 else None
+
+
+def windows(provider: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
+    pace = provider.get("pace")
+    val = pace.get("windows") if isinstance(pace, dict) else None
+    return {k: w for k, w in val.items() if isinstance(w, dict)} if isinstance(val, dict) else {}
+
+
+def today() -> date:
+    fixed = os.environ.get("HARNESS_NOW")  # the log's test seam
+    try:
+        return datetime.fromisoformat(fixed).date() if fixed else date.today()
+    except ValueError:
+        return date.today()
+
+
+def price_findings(where: str, m: Dict[str, Any], max_age: Any) -> List[Finding]:
+    """A metered model's price carries its source and the date it was checked (D52)."""
+    price = m.get("price_usd_per_mtok")
+    if price is None:
+        return []
+    out: List[Finding] = []
+    if not isinstance(price, dict) or not {"input", "output"} <= set(price) or set(price) - set(PRICE_KEYS) \
+            or not all(is_number(x) and x >= 0 for x in price.values()):
+        out.append(Finding("bad-price", f"{where}.price_usd_per_mtok", "input and output, optionally cached_input "
+                           "and cache_write: dollars per million tokens, 0 or more"))
+    if not (isinstance(m.get("price_source"), str) and m["price_source"].strip()):
+        out.append(Finding("bad-price", f"{where}.price_source", "a price says where it came from (the vendor page)"))
+    try:
+        checked = date.fromisoformat(str(m.get("price_checked")))
+    except ValueError:
+        out.append(Finding("bad-price", f"{where}.price_checked", "the date the price was checked, YYYY-MM-DD"))
+        return out
+    age = (today() - checked).days
+    if is_number(max_age) and age > max_age:
+        out.append(Finding("price-stale", f"{where}.price_checked", f"checked {checked.isoformat()}, {age} days ago "
+                           f"(over {max_age:g}); check the price at {m.get('price_source')}", "warning"))
+    return out
+
+
+def model_id(key: str, model: Dict[str, Any]) -> str:
+    """The ID the engine is given: `id` when set, else the registry key."""
+    return str(model.get("id") or key)
+
+
+def prompt_path(lane: Dict[str, Any]) -> str:
+    if "prompt" not in lane:
+        return DEFAULT_PROMPT
+    return os.path.join(lane.get("_prompt_base", HARNESS_DIR), str(lane["prompt"]))
+
+
+def availability(reg: Dict[str, Any], lane: Dict[str, Any]) -> Tuple[bool, str]:
+    model = reg["models"][lane["model"]]
+    provider = reg["providers"][model["provider"]]
+    engine = reg["engines"][lane["engine"]]
+    if not provider.get("enabled"):
+        return False, f"provider {model['provider']} is not enabled here"
+    if engine.get("status") != "built":
+        return False, f"engine {lane['engine']} is {engine.get('status')}"
+    if model.get("status") == "unverified":
+        return False, (f"model {lane['model']} is unverified: check its ID, efforts and prices against the vendor's "
+                       "own documentation and mark it active first (D86)")
+    if model.get("status") != "active":
+        return False, f"model {lane['model']} is {model.get('status')}"
+    return True, "runnable"
+
+
+def native_lanes(reg: Dict[str, Any]) -> List[str]:
+    """Lanes sync renders: native, on a built engine, whoever's providers are enabled (D64)."""
+    return [name for name, lane in sorted(reg["lanes"].items())
+            if reg["engines"][lane["engine"]].get("kind") == "native"
+            and reg["engines"][lane["engine"]].get("status") == "built"]
+
+
+def yaml_value(val: Any) -> str:
+    """JSON strings, numbers, booleans and lists are valid YAML flow values."""
+    return json.dumps(val, ensure_ascii=False)
+
+
+def render(reg: Dict[str, Any], name: str) -> str:
+    lane = reg["lanes"][name]
+    mid = model_id(lane["model"], reg["models"][lane["model"]])
+    desc = (f"Harness lane pinned to {mid} at {lane['effort']} effort (D41). Spawn only when the task's "
+            "work order or `harness route` names this lane, and pass no model or effort on the spawn call; either "
+            f"would override this file. Used for: {lane.get('use_for') or 'see harness/policy/registry.json'}.")
+    lines = ["---", f"{MARKER} from the harness registry, lane {name}; edit the registry, not this file.",
+             f"name: {AGENT_PREFIX}{name}", f"description: {yaml_value(desc)}",
+             f"model: {mid}", f"effort: {lane['effort']}"]
+    for key, val in sorted((lane.get("agent") or {}).items()):
+        lines.append(f"{key}: {yaml_value(val)}")
+    with open(prompt_path(lane), encoding="utf-8") as fh:
+        body = fh.read().strip()
+    return "\n".join(lines + ["---", "", body, ""])
+
+
+def plan_sync(reg: Dict[str, Any], root: str) -> Tuple[Dict[str, str], List[str], List[str], List[str]]:
+    """(files to write with their text, generated files to remove, hand-written files in the way, unchanged)."""
+    folder = os.path.join(root, ".claude", "agents")
+    want = {os.path.join(folder, f"{AGENT_PREFIX}{n}.md"): render(reg, n) for n in native_lanes(reg)}
+    writes, removes, conflicts, same = {}, [], [], []
+    for path, text in want.items():
+        old = read_text(path)
+        if old is not None and MARKER not in old:
+            conflicts.append(path)
+        elif old == text:
+            same.append(path)
+        else:
+            writes[path] = text
+    if os.path.isdir(folder):
+        for fname in sorted(os.listdir(folder)):
+            path = os.path.join(folder, fname)
+            if fname.startswith(AGENT_PREFIX) and path not in want and MARKER in (read_text(path) or ""):
+                removes.append(path)
+    return writes, removes, conflicts, same
+
+
+def read_text(path: str) -> Optional[str]:
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return fh.read()
+    except OSError:
+        return None
+
+
+def summary_lines(reg: Dict[str, Any], layers: List[Dict[str, Any]]) -> List[str]:
+    out = ["layers: " + "; ".join(f"{l['layer']} {l['path']}{'' if l['present'] else ' (absent)'}" for l in layers),
+           "providers:"]
+    for key, p in sorted(reg["providers"].items()):
+        out.append(f"  {key:<12} {p.get('billing'):<8} {'enabled' if p.get('enabled') else 'disabled':<9} {p.get('label', '')}")
+    out.append("models:")
+    for key, m in sorted(reg["models"].items()):
+        alias = f"alias {m['alias']}" if m.get("alias") else "no alias"
+        efforts = ",".join(m.get("efforts") or []) or "no effort"
+        vendor = f" ({m['vendor']})" if m.get("vendor", m.get("provider")) != m.get("provider") else ""
+        mid = f" id {model_id(key, m)}" if model_id(key, m) != key else ""
+        out.append(f"  {key:<26} {str(m.get('provider')) + vendor:<20} {alias:<13} {m.get('status'):<10} "
+                   f"{m.get('choose'):<7} {efforts}{mid}")
+    out.append("lanes:")
+    for key, lane in sorted(reg["lanes"].items()):
+        ok, why = availability(reg, lane)
+        effort = lane.get("effort") or "-"
+        out.append(f"  {key:<20} {lane['model']} @ {effort} via {lane['engine']}: {why}")
+    return out
+
+
+def main(argv: List[str]) -> int:
+    import argparse
+
+    ap = argparse.ArgumentParser(prog="harness registry", description=__doc__.splitlines()[0])
+    ap.add_argument("action", nargs="?", default="show", choices=("show", "sync"))
+    ap.add_argument("--check", action="store_true", help="sync: change nothing; FAIL if the lane files are out of date")
+    ap.add_argument("--json", action="store_true", help="show: print the merged registry, findings and lanes as JSON")
+    ap.add_argument("--root", help="project root (default: the git checkout holding the current directory)")
+    args = ap.parse_args(argv)
+    root = os.path.abspath(args.root or find_root(os.getcwd()) or os.getcwd())
+    try:
+        loaded = config.load("registry", root)
+        if loaded.personal_error:
+            raise LoadError(loaded.personal_error)
+    except LoadError as exc:
+        print(f"ERROR registry: {r.clip_ids(str(exc))}", file=sys.stderr)
+        return r.ERROR
+    layers = loaded.layers
+    if args.action == "sync":  # committed layers only (D64)
+        reg, findings = loaded.committed, check(loaded.committed)
+    else:
+        reg, findings = loaded.merged, loaded.findings
+    errors = [f for f in findings if f.severity == "error"]
+    warnings = [f for f in findings if f.severity != "error"]
+
+    if args.action == "show" and args.json:
+        lanes = {}
+        if not errors:
+            for name, lane in reg["lanes"].items():
+                ok, why = availability(reg, lane)
+                lanes[name] = {"runnable": ok, "why": why}
+        clean = json.loads(json.dumps(reg))
+        for lane in clean.get("lanes", {}).values():
+            lane.pop("_prompt_base", None)
+        print(json.dumps({"verdict": "FAIL" if errors else "PASS", "layers": layers, "registry": clean,
+                          "lanes": lanes, "findings": [vars(f) for f in findings]}))
+        return r.FAIL if errors else r.PASS
+    for f in findings:
+        print(f, file=sys.stderr if errors else sys.stdout)
+    if errors:
+        print(r.clip_ids(f"FAIL registry: {len(errors)} error(s): {config.counts(errors)}; fix the layer that sets them"),
+              file=sys.stderr)
+        return r.FAIL
+    warn = f", {len(warnings)} warning(s)" if warnings else ""
+
+    if args.action == "show":
+        for line in summary_lines(reg, layers):
+            print(line)
+        runnable = sum(availability(reg, lane)[0] for lane in reg["lanes"].values())
+        print(f"PASS registry: {len(reg['providers'])} provider(s), {len(reg['models'])} model(s), "
+              f"{len(reg['lanes'])} lane(s), {runnable} runnable here; 0 errors{warn}")
+        return r.PASS
+
+    writes, removes, conflicts, same = plan_sync(reg, root)
+    rel = lambda p: os.path.relpath(p, root)  # noqa: E731
+    if conflicts:
+        for p in conflicts:
+            print(f"error {rel(p)}: hand-written file (no generated marker) where a lane would go", file=sys.stderr)
+        print(r.clip_ids(f"FAIL registry: {len(conflicts)} hand-written file(s) in .claude/agents block sync: "
+                     f"{', '.join(rel(p) for p in conflicts)}; rename or delete them"), file=sys.stderr)
+        return r.FAIL
+    if args.check:
+        if writes or removes:
+            for p in writes:
+                print(f"{'stale' if os.path.exists(p) else 'missing'} {rel(p)}", file=sys.stderr)
+            for p in removes:
+                print(f"extra {rel(p)}", file=sys.stderr)
+            print(f"FAIL registry: .claude/agents is out of date ({len(writes)} to write, {len(removes)} to remove); "
+                  "run `harness registry sync`", file=sys.stderr)
+            return r.FAIL
+        print(f"PASS registry: .claude/agents matches the registry ({len(same)} lane file(s)){warn}")
+        return r.PASS
+    done = 0
+    for path, text in writes.items():
+        try:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(text)
+        except OSError as exc:  # the contract's ERROR line, not a traceback
+            print(r.clip_ids(f"ERROR registry: cannot write {rel(path)}: {exc.strerror or exc}; {done} of "
+                             f"{len(writes)} lane file(s) written before it, none removed; .claude/agents is "
+                             "out of date until `harness registry sync` can write there"), file=sys.stderr)
+            return r.ERROR
+        done += 1
+        print(f"wrote {rel(path)}")
+    for n, path in enumerate(removes):
+        try:
+            os.remove(path)
+        except OSError as exc:
+            print(r.clip_ids(f"ERROR registry: cannot remove {rel(path)}: {exc.strerror or exc}; {len(writes)} "
+                             f"lane file(s) written, {n} of {len(removes)} removed before it"), file=sys.stderr)
+            return r.ERROR
+        print(f"removed {rel(path)}")
+    print(f"PASS registry: {len(writes) + len(same)} lane file(s) in .claude/agents, {len(writes)} written, "
+          f"{len(removes)} removed{warn}")
+    return r.PASS

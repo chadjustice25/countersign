@@ -1,0 +1,16 @@
+{
+ "argv": [
+  "check",
+  "--history",
+  "--range",
+  "HEAD~1..HEAD"
+ ],
+ "git": true,
+ "message": "Import from the Zebrafish repository",
+ "second_commit": {
+  "write": {
+   "b.txt": "clean\n"
+  },
+  "message": "second"
+ }
+}

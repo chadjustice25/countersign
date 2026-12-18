@@ -1,0 +1,4 @@
+{
+ "verdict": "ERROR",
+ "reason_contains": "limit_remaining is not a number or null"
+}

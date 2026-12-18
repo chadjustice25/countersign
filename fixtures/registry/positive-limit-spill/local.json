@@ -1,0 +1,16 @@
+{
+ "providers": {
+  "anthropic": {
+   "enabled": true,
+   "at_limit": {
+    "spill_to": "openrouter"
+   }
+  },
+  "openrouter": {
+   "enabled": true,
+   "balance": {
+    "reserve_usd": 3
+   }
+  }
+ }
+}

@@ -1,0 +1,1 @@
+{"hooks": {"post-tool-use-validate": {"mode": "enforce", "outputs": [{"glob": "*", "rules": "evidence-log"}]}}}

@@ -1,0 +1,19 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "appended usage_reading",
+ "record": {
+  "keys": [
+   {
+    "provider": "openrouter",
+    "source": "api_response",
+    "limit_usd": null,
+    "limit_remaining_usd": null,
+    "limit_reset": null,
+    "usage_usd": 1.23,
+    "usage_daily_usd": 0.08,
+    "expires_at": null,
+    "is_management_key": false
+   }
+  ]
+ }
+}

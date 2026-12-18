@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "gate.exit_map maps 2 to 'PASS'; only FAIL or ERROR"
+}

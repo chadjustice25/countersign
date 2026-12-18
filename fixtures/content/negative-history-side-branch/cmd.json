@@ -1,0 +1,32 @@
+{
+ "argv": [
+  "check",
+  "--history"
+ ],
+ "git": true,
+ "steps": [
+  {
+   "git": [
+    "checkout",
+    "-q",
+    "-b",
+    "side"
+   ]
+  },
+  {
+   "write": {
+    "s.txt": "zebrafish\n"
+   }
+  },
+  {
+   "commit": "side work"
+  },
+  {
+   "git": [
+    "checkout",
+    "-q",
+    "-"
+   ]
+  }
+ ]
+}

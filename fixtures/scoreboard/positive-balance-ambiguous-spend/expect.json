@@ -1,0 +1,33 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "PASS scoreboard",
+ "output_contains": [
+  "1 metered attempt(s) since the reading ran a model that anthropic-api shares with another pool and name no provider: unknown"
+ ],
+ "json": [
+  [
+   [
+    "pace",
+    "anthropic-api:balance",
+    "stopped"
+   ],
+   null
+  ],
+  [
+   [
+    "pace",
+    "anthropic-api:balance",
+    "unattributed_metered_attempts"
+   ],
+   1
+  ],
+  [
+   [
+    "pace",
+    "anthropic-api:balance",
+    "own_spend_since_usd"
+   ],
+   0.0
+  ]
+ ]
+}

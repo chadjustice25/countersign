@@ -1,0 +1,8 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "moved-key",
+ "output_contains": [
+  "providers.google.weekly_reset: moved to providers.google.pace.windows.weekly.reset (D67)",
+  "providers.google.pace.session_stop_pct: moved to providers.google.pace.windows.session.stop_pct (D67)"
+ ]
+}

@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "may not change the provider of z-ai/glm-5.2 (\"openrouter\" -> \"anthropic\")"
+}

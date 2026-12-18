@@ -1,0 +1,7 @@
+{
+ "verdict": "ERROR",
+ "reason_contains": "bad-term x1",
+ "output_contains": [
+  "error terms[2]: term 2 is shorter than 3 characters"
+ ]
+}

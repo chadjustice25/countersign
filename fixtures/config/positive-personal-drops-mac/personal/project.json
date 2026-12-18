@@ -1,0 +1,10 @@
+{
+ "hooks": {
+  "post-tool-use-validate": {
+   "notify": [
+    "file",
+    "push"
+   ]
+  }
+ }
+}

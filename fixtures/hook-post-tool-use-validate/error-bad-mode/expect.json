@@ -1,0 +1,1 @@
+{"verdict": "ERROR", "exit": 0, "reason_contains": "mode must be one of off, report, enforce", "notes_contains": "ERROR hook-post-tool-use-validate"}

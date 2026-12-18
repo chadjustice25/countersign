@@ -1,0 +1,1 @@
+{"verdict": "ERROR", "reason_contains": "exit 4 with no result line; last output: pytest: error: unrecognized arguments: --bogus"}

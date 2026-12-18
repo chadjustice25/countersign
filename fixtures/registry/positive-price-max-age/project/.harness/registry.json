@@ -1,0 +1,8 @@
+{
+ "price_max_age_days": 100000,
+ "models": {
+  "z-ai/glm-5.2": {
+   "price_checked": "2020-01-01"
+  }
+ }
+}

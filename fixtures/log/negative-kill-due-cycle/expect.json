@@ -1,0 +1,1 @@
+{"verdict": "FAIL", "reason_contains": "kill-rule-due: error_cycle (the last 4 failures repeat with period 2)"}

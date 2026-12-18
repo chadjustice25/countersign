@@ -1,0 +1,7 @@
+{
+ "argv": [
+  "check",
+  "./-z.txt"
+ ],
+ "git": true
+}

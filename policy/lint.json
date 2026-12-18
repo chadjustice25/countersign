@@ -1,0 +1,12 @@
+{
+  "notes": "Harness defaults for `harness lint` (B3, CONTRACTS.md §1.3). A project may override any key in .harness/lint.json; a person's ~/.config/harness/lint.json may only tighten: raise mode or a check's severity, or add pointer phrases. See and check the merged result with `harness config show lint`. mode advisory is B3's kill-criterion demotion (D59): findings print, nothing FAILs.",
+  "mode": "enforce",
+  "tasks_dir": "docs/tasks/",
+  "spec_file_pattern": "^[0-9]{3}-[a-z0-9]+(-[a-z0-9]+)*\\.md$",
+  "required_sections": ["Goal", "Read first", "You may change", "Build", "Known gaps", "Done when", "Out of scope", "Result", "Review"],
+  "brief_ends_at": "Result",
+  "pointer_phrases": ["see above", "as discussed", "earlier conversation", "see chat", "the usual"],
+  "done_when_exempt": ["Result is filled in"],
+  "agents_glob": ".claude/agents/harness-*.md",
+  "checks": {}
+}

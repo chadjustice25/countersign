@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "spec_version 2; this lint reads version 1"
+}

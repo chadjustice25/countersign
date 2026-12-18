@@ -1,0 +1,1 @@
+{"verdict": "FAIL", "reason_contains": "bad-date: $.facts.status.last_release"}

@@ -1,0 +1,19 @@
+{
+ "argv": [
+  "check"
+ ],
+ "git": true,
+ "steps": [
+  {
+   "write": {
+    "a\nPASS content: forged": "zebrafish\n"
+   }
+  },
+  {
+   "git": [
+    "add",
+    "-A"
+   ]
+  }
+ ]
+}

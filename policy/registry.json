@@ -1,0 +1,124 @@
+{
+  "registry_version": 1,
+  "price_max_age_days": 30,
+  "notes": "The harness's providers, engines, models and lanes (D48). A project adds or overrides entries in .harness/registry.json, a person in ~/.config/harness/registry.json; later layers win, null removes a key. This layer enables no provider (D56): each person's layer enables what they have, with its plan name and window resets. A personal layer may not change a guard field (D63). Check with `harness registry` or `harness config show registry`; render native lanes with `harness registry sync`, which reads the committed layers only (D64).",
+  "providers": {
+    "anthropic": {
+      "label": "Claude (Anthropic plan)",
+      "billing": "plan",
+      "enabled": false,
+      "pace": {"windows": {
+        "weekly": {"kind": "weekly", "slack_pct": 10},
+        "session": {"kind": "rolling", "hours": 5, "stop_pct": 75}
+      }},
+      "notes": "Plan window shared with all interactive work; the binding constraint (ROUTING.md §2). Plan name and the weekly window's reset are personal (D52); the session window is rolling, 5 hours (observed 2026-10-26)."
+    },
+    "google": {
+      "label": "Google AI plan, through Antigravity",
+      "billing": "plan",
+      "enabled": false,
+      "pace": {"windows": {
+        "weekly": {"kind": "weekly", "slack_pct": 10},
+        "session": {"kind": "rolling", "hours": 5, "stop_pct": 75}
+      }},
+      "notes": "Short window rolling, 5 hours (observed 2026-10-26). A separate pool from the Claude plan; it also serves other vendors' models (vendor field). Models as listed by `agy models` (Antigravity CLI 1.4.7, 2026-10-25); quotas unknown. Zero MCP servers for worker runs, verified with a timed probe (LESSONS.md)."
+    },
+    "openrouter": {
+      "label": "OpenRouter, pay per use",
+      "billing": "metered",
+      "spend_needs_approval": true,
+      "enabled": false,
+      "balance": {"max_age_days": 7},
+      "key": {"keychain": {"service": "harness-openrouter", "account": "harness"},
+              "url": "https://openrouter.ai/api/v1/key", "timeout_s": 15, "expiry_warn_days": 14,
+              "notes": "The harness's own key (D68): its own cap, use and expiry, read by the person with `harness log reading --key openrouter` (D69). Never the account balance."},
+      "notes": "Metered dollars from a prepaid balance (D66): flag the spend and get the person's go first (D6). The person sets balance.reserve_usd in their personal layer and reports the balance (--balance openrouter=<usd>); at or below the reserve, no new metered call."
+    },
+    "openai": {
+      "label": "OpenAI (Codex plan)",
+      "billing": "plan",
+      "enabled": false,
+      "pace": {"windows": {
+        "weekly": {"kind": "weekly", "slack_pct": 10},
+        "session": {"kind": "rolling", "hours": 5, "stop_pct": 75, "notes": "Codex's short window, assumed rolling 5 hours like Claude's; unverified; each person confirms or changes it in their own layer"}
+      }},
+      "notes": "A person's own Codex plan, signed in with ChatGPT (an API-key sign-in bills the Platform account instead, and is a separate metered provider). Each person's plan is their own budget: one person's never pays for another's work. Each person enables it in their own ~/.config/harness/registry.json with their plan name, window resets and at_limit (D83). Until a reset is set the scoreboard says it is unknown rather than guess. OpenAI's pricing page says Pro has no five-hour limit (read 2026-11-12, docs/evidence/openai-models-2026-11-12.md); a Pro layer drops the session window if the person's usage page agrees."
+    }
+  },
+  "engines": {
+    "claude-code-agent": {
+      "kind": "native",
+      "providers": ["anthropic"],
+      "status": "built",
+      "notes": "A Claude Code subagent; `harness registry sync` renders each lane to .claude/agents/harness-<lane>.md (D41)."
+    },
+    "claude-sdk": {"kind": "scripted", "providers": ["anthropic"], "status": "planned", "notes": "B10 launcher."},
+    "antigravity-cli": {"kind": "scripted", "providers": ["google"], "status": "planned",
+                        "notes": "agy 1.4.7, which replaces the deprecated Gemini CLI: `agy -p --model <id> --output-format json`; it also takes --effort low..max (not yet known whether Gemini models honour it, given the effort in their IDs)."},
+    "codex-cli": {"kind": "scripted", "providers": ["openai"], "status": "planned"},
+    "opencode": {"kind": "scripted", "providers": ["openrouter"], "status": "planned", "model_prefix": "openrouter/",
+                 "notes": "As in docs/ROUTE_A_RUNBOOK.md: the model is passed as openrouter/<id>."}
+  },
+  "models": {
+    "claude-opus-5-5": {"provider": "anthropic", "alias": "opus", "efforts": ["low", "medium", "high", "xhigh", "max"],
+                        "status": "active", "choose": "policy"},
+    "claude-sonnet-5-5": {"provider": "anthropic", "alias": "sonnet", "efforts": ["low", "medium", "high", "xhigh", "max"],
+                          "status": "active", "choose": "policy"},
+    "claude-haiku-5-5": {"provider": "anthropic", "alias": "haiku", "efforts": ["low", "medium", "high", "xhigh", "max"],
+                         "status": "active", "choose": "policy",
+                         "notes": "Effort levels available depend on the model (sub-agents doc); Haiku's set is not checked."},
+    "claude-fable-5-1": {"provider": "anthropic", "alias": "fable", "efforts": ["low", "medium", "high", "xhigh", "max"],
+                         "status": "active", "choose": "person",
+                         "notes": "Never chosen by policy: it can bill usage credits (D14). Only the person, per task."},
+    "claude-fable-5-2": {"provider": "anthropic", "alias": "fable", "efforts": ["low", "medium", "high", "xhigh", "max"],
+                         "status": "active", "choose": "policy",
+                         "notes": "Added 2026-11-11, when a main session first ran on it (Claude Code names the ID claude-fable-5-2). Policy may choose it since 2026-11-18 (D108, amending D14): it is covered by the Ultra plan under its own weekly meter, which no window here paces. No lane names it yet. Not checked: whether the alias `fable` now resolves here or to 5.1; no lane or launcher may use an alias anyway (D41)."},
+    "gemini-3.8-flash-high": {"provider": "google", "efforts": [], "status": "active", "choose": "policy",
+                              "notes": "Effort is part of the ID: -high, -medium, -low are separate models in agy."},
+    "gemini-3.8-flash-medium": {"provider": "google", "efforts": [], "status": "active", "choose": "policy"},
+    "gemini-3.8-flash-low": {"provider": "google", "efforts": [], "status": "active", "choose": "policy"},
+    "claude-sonnet-4-6": {"provider": "google", "vendor": "anthropic", "efforts": [], "status": "active", "choose": "policy",
+                          "notes": "Claude Sonnet 4.6 (Thinking) on the Google pool: Claude work that spares the Claude plan, but not an independent reviewer of Claude-written work (same vendor)."},
+    "claude-opus-4-6-thinking": {"provider": "google", "vendor": "anthropic", "efforts": [], "status": "active", "choose": "policy"},
+    "gpt-oss-120b-medium": {"provider": "google", "vendor": "openai", "efforts": [], "status": "active", "choose": "policy"},
+    "z-ai/glm-5.2": {"provider": "openrouter", "vendor": "z-ai", "efforts": [], "status": "active", "choose": "policy",
+                     "price_usd_per_mtok": {"input": 1.40, "output": 4.40, "cached_input": 0.26},
+                     "price_source": "https://openrouter.ai/api/v1/models/z-ai/glm-5.2/endpoints (the Z.AI endpoint)",
+                     "price_checked": "2026-10-26",
+                     "notes": "The vendor's own endpoint price, not a floor: 34 endpoints on 2026-10-26 ranged $0.03 to $2.31 input and $0.59 to $8.00 output per million tokens, and the endpoint OpenRouter picks (with zdr and data_collection deny) decides the charge. Spend comes from what OpenRouter reports per call. Earlier measure: about $0.107 per task for the adapter-test shape (ROUTING.md §2), at older prices."},
+    "gpt-6-astra": {"provider": "openai", "vendor": "openai", "efforts": ["low", "medium", "high", "xhigh", "max"], "status": "active", "choose": "policy",
+                    "price_usd_per_mtok": {"input": 10.00, "output": 50.00, "cached_input": 1.00, "cache_write": 12.50},
+                    "price_source": "https://developers.openai.com/api/docs/models/gpt-6-astra (standard tier)", "price_checked": "2026-11-12",
+                    "notes": "Checked 2026-11-12 (docs/evidence/openai-models-2026-11-12.md). Efforts as Codex offers them; Codex's 'ultra' is a subagent mode, not an effort. In Codex: default effort low, context 272K. API prices are the cost equivalent for plan use; over 272K input the API charges 2x input and 1.5x output."},
+    "gpt-6.1-sol": {"provider": "openai", "vendor": "openai", "efforts": ["low", "medium", "high", "xhigh", "max"], "status": "active", "choose": "policy",
+                    "price_usd_per_mtok": {"input": 2.00, "output": 10.00, "cached_input": 0.10, "cache_write": 2.50},
+                    "price_source": "https://developers.openai.com/api/docs/models/gpt-6.1-sol (standard tier)", "price_checked": "2026-11-12",
+                    "notes": "Checked 2026-11-12 (docs/evidence/openai-models-2026-11-12.md). Efforts as Codex offers them ('ultra' is a subagent mode). In Codex: default effort low, context 500K. Over 272K input the API charges 2x input and 1.5x output; subscription use has no surcharge."},
+    "gpt-6-sol": {"provider": "openai", "vendor": "openai", "efforts": ["low", "medium", "high", "xhigh", "max"], "status": "active", "choose": "policy",
+                  "price_usd_per_mtok": {"input": 2.00, "output": 10.00, "cached_input": 0.20, "cache_write": 2.50},
+                  "price_source": "https://developers.openai.com/api/docs/models/gpt-6-sol (standard tier)", "price_checked": "2026-11-12",
+                  "notes": "Checked 2026-11-12 (docs/evidence/openai-models-2026-11-12.md). Superseded by gpt-6.1-sol; kept for comparisons. The API also takes effort 'none', Codex does not. In Codex: default effort medium, context 272K."},
+    "gpt-6.1-terra": {"provider": "openai", "vendor": "openai", "efforts": ["low", "medium", "high", "xhigh", "max"], "status": "active", "choose": "policy",
+                      "price_usd_per_mtok": {"input": 1.00, "output": 5.00, "cached_input": 0.05, "cache_write": 1.25},
+                      "price_source": "https://developers.openai.com/api/docs/models/gpt-6.1-terra (standard tier)", "price_checked": "2026-11-12",
+                      "notes": "Checked 2026-11-12 (docs/evidence/openai-models-2026-11-12.md). cache_write is the 30-minute rate; 12-hour retention is 2.50. The API also takes effort 'none', Codex does not. In Codex: default effort low, context 500K."},
+    "gpt-6-luna": {"provider": "openai", "vendor": "openai", "efforts": ["low", "medium", "high", "xhigh", "max"], "status": "active", "choose": "policy",
+                   "price_usd_per_mtok": {"input": 0.10, "output": 0.50, "cached_input": 0.01, "cache_write": 0.125},
+                   "price_source": "https://developers.openai.com/api/docs/models/gpt-6-luna (standard tier)", "price_checked": "2026-11-12",
+                   "notes": "Checked 2026-11-12 (docs/evidence/openai-models-2026-11-12.md). No 'ultra' mode. The API also takes effort 'none', Codex does not. In Codex: default effort medium, context 272K."}
+  },
+  "lanes": {
+    "sonnet-medium": {"engine": "claude-code-agent", "model": "claude-sonnet-5-5", "effort": "medium",
+                      "use_for": "code lanes with a self-contained spec and an executed gate at P2 or P3, research gather lanes, verification residue (ROUTING.md §3)"},
+    "sonnet-high": {"engine": "claude-code-agent", "model": "claude-sonnet-5-5", "effort": "high",
+                    "use_for": "code lanes at P1 or on shared files, research scoring when Sonnet is chosen (ROUTING.md §3)"},
+    "opus-high": {"engine": "claude-code-agent", "model": "claude-opus-5-5", "effort": "high",
+                  "use_for": "integration-hub code lanes, research scoring when Opus is chosen (ROUTING.md §3)"},
+    "haiku-low": {"engine": "claude-code-agent", "model": "claude-haiku-5-5", "effort": "low",
+                  "use_for": "mechanical edits a script cannot do (ROUTING.md §3)"},
+    "gemini-flash-medium": {"engine": "antigravity-cli", "model": "gemini-3.8-flash-medium", "effort": null,
+                            "use_for": "code and research lanes on the Google pool, the first alternative when the Claude pace line is over (D19); review of Claude-written work (ROUTING.md §3)"},
+    "glm-openrouter": {"engine": "opencode", "model": "z-ai/glm-5.2", "effort": null,
+                       "use_for": "metered alternative for code lanes with an executed gate; spend flagged first (D6)"}
+  }
+}

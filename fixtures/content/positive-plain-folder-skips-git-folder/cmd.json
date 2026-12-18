@@ -1,0 +1,8 @@
+{
+ "argv": [
+  "check"
+ ],
+ "untracked": {
+  "sub/.git/packed-notes": "zebrafish\n"
+ }
+}

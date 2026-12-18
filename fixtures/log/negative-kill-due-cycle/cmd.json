@@ -1,0 +1,14 @@
+{
+ "stdin": "{\"task_id\": \"001-syncer\", \"gate\": \"unit\", \"verdict\": \"FAIL\", \"reason\": \"1 of 3 failed: parser rejects empty input\", \"duration_ms\": 900}",
+ "argv": [
+  "attempt",
+  "--gate-json",
+  "-",
+  "--engine",
+  "claude-code-agent",
+  "--attempt",
+  "5",
+  "--outcome",
+  "retry"
+ ]
+}

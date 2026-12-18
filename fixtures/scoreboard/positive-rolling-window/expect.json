@@ -1,0 +1,42 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "PASS scoreboard",
+ "output_contains": [
+  "google:session: 90% read 2026-10-24T19:00:00-07:00 (1 h ago); resets 2026-10-24T21:30:00-07:00; at or over 85%: no new fan-out",
+  "anthropic:session: 80% read 2026-10-24T14:00:00-07:00 (6 h ago); resets 2026-10-24T16:00:00-07:00; that reset has passed, so this reading is stale"
+ ],
+ "json": [
+  [
+   [
+    "pace",
+    "google:session",
+    "fan_out_stopped"
+   ],
+   true
+  ],
+  [
+   [
+    "pace",
+    "google:session",
+    "kind"
+   ],
+   "rolling"
+  ],
+  [
+   [
+    "pace",
+    "anthropic:session",
+    "stale"
+   ],
+   true
+  ],
+  [
+   [
+    "pace",
+    "anthropic:session",
+    "fan_out_stopped"
+   ],
+   false
+  ]
+ ]
+}

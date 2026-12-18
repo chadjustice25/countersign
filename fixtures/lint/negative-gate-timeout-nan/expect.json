@@ -1,0 +1,1 @@
+{"verdict": "FAIL", "reason_contains": "NaN is not a JSON number"}

@@ -1,0 +1,8 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "1 warning(s)",
+ "output_contains": [
+  "'as discussed' in 'Goal'",
+  "[pointer-phrase]"
+ ]
+}

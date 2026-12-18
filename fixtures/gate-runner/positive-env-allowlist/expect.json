@@ -1,0 +1,1 @@
+{"verdict": "PASS", "reason_contains": "PASS fixture: canary hidden; gate.env name and PATH passed; no other names", "environ": {"RV_CANARY_TOKEN": "rv-canary-5f3a9c", "RV_OPTED_IN": "opted-in-value"}, "output_lacks": ["rv-canary-5f3a9c"]}

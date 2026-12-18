@@ -1,0 +1,14 @@
+{
+ "providers": {
+  "anthropic": {
+   "enabled": true
+  }
+ },
+ "lanes": {
+  "my-lane": {
+   "engine": "claude-code-agent",
+   "model": "claude-sonnet-5-5",
+   "effort": "low"
+  }
+ }
+}

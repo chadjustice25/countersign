@@ -1,0 +1,10 @@
+{
+ "lanes": {
+  "fable-high": {
+   "engine": "claude-code-agent",
+   "model": "claude-fable-5-1",
+   "effort": "high",
+   "use_for": "fixture"
+  }
+ }
+}

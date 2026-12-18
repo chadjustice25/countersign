@@ -1,0 +1,1 @@
+{"verdict": "FAIL", "reason_contains": "'sonnet' is an alias; models are keyed by exact ID (D41)"}

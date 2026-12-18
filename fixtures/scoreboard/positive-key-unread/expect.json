@@ -1,0 +1,25 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "PASS scoreboard",
+ "output_contains": [
+  "openrouter:key: no key reading; the person runs `harness log reading --key openrouter` (D68 (6))"
+ ],
+ "json": [
+  [
+   [
+    "pace",
+    "openrouter:key",
+    "read_at"
+   ],
+   null
+  ],
+  [
+   [
+    "pace",
+    "openrouter:key",
+    "stopped"
+   ],
+   null
+  ]
+ ]
+}

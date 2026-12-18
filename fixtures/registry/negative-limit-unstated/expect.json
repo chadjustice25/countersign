@@ -1,0 +1,1 @@
+{"verdict": "FAIL", "reason_contains": "1 error(s): limit-unstated x1", "output_contains": ["providers.anthropic: an enabled plan says what happens at its limit"]}

@@ -1,0 +1,1 @@
+{"hook_event_name": "PostToolUse", "cwd": "@@PROJECT@@", "tool_name": "Write", "tool_input": {"file_path": "@@PROJECT@@/logs/2026-10-24_Alex_abcdef12.jsonl"}}

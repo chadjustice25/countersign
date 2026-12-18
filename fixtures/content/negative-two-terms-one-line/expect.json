@@ -1,0 +1,17 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "2 hit(s) of 2 term(s) in 1 place(s)",
+ "output_contains": [
+  "error a.txt:1: term 1 [private-term]",
+  "error a.txt:1: term 2 [private-term]"
+ ],
+ "json": [
+  [
+   [
+    "hits",
+    2
+   ],
+   "<missing>"
+  ]
+ ]
+}

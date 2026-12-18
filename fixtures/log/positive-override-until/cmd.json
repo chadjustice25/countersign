@@ -1,0 +1,44 @@
+{
+ "argv": [
+  "override",
+  "--provider",
+  "anthropic",
+  "--window",
+  "weekly",
+  "--reason",
+  "r",
+  "--until",
+  "2026-10-26T09:00:00-07:00"
+ ],
+ "personal": {
+  "registry.json": {
+   "providers": {
+    "anthropic": {
+     "enabled": true,
+     "plan": "max",
+     "pace": {
+      "windows": {
+       "weekly": {
+        "reset": {
+         "weekday": "friday",
+         "time": "11:00",
+         "zone": "America/Los_Angeles"
+        }
+       }
+      }
+     }
+    },
+    "google": {
+     "enabled": true,
+     "plan": "pro"
+    },
+    "openrouter": {
+     "enabled": true,
+     "balance": {
+      "reserve_usd": 1.0
+     }
+    }
+   }
+  }
+ }
+}

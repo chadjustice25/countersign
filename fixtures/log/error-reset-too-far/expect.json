@@ -1,0 +1,4 @@
+{
+ "verdict": "ERROR",
+ "reason_contains": "the reset is 23.0 h away, and anthropic's session window rolls over 5 h"
+}

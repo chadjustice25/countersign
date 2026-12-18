@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "id \"1-alpha\" is not NNN-slug"
+}

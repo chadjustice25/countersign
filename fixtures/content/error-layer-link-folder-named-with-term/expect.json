@@ -1,0 +1,7 @@
+{
+ "verdict": "ERROR",
+ "reason_contains": "[layer-link]",
+ "output_contains": [
+  ".harness/content.json"
+ ]
+}

@@ -1,0 +1,1 @@
+{"verdict": "ERROR", "reason_contains": "is inside the worktree; a worker that can edit its own spec can swap its gate or widen owns (D54)", "spec_at": "link-into-worktree"}

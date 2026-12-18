@@ -1,0 +1,26 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "project ok",
+ "json": [
+  [
+   [
+    "configs",
+    "project",
+    "values",
+    "hooks",
+    "post-tool-use-validate",
+    "mode"
+   ],
+   "enforce"
+  ],
+  [
+   [
+    "configs",
+    "project",
+    "sources",
+    "hooks.post-tool-use-validate.mode"
+   ],
+   "personal"
+  ]
+ ]
+}

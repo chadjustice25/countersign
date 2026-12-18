@@ -1,0 +1,1 @@
+{"verdict": "ERROR", "exit": 0, "reason_contains": "ERROR hook-post-tool-use-validate: JSONDecodeError"}

@@ -1,0 +1,7 @@
+{
+ "verdict": "ERROR",
+ "reason_contains": "[submodule]",
+ "output_contains": [
+  "vendor/lib is a submodule"
+ ]
+}

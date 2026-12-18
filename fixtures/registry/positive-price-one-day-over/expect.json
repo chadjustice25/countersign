@@ -1,0 +1,8 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "1 warning(s)",
+ "output_contains": [
+  "warning models.z-ai/glm-5.2.price_checked: checked 2026-11-01, 31 days ago (over 30)",
+  "[price-stale]"
+ ]
+}

@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "gate.argv must be a non-empty list of strings"
+}

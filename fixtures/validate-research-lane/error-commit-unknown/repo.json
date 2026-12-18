@@ -1,0 +1,6 @@
+{
+ "tracked": {
+  "docs/research/site-sources.md": "# Site sources\n- https://example.org/sources\n",
+  "docs/research/bare.md": "Notes with no links.\n"
+ }
+}

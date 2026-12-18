@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "set its reset in the registry, or pass --until"
+}

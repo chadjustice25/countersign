@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "override-too-long: --until 2026-10-31T09:00-07:00 is after the window's next reset, 2026-10-30T11:00-07:00"
+}

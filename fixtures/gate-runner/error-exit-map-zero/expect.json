@@ -1,0 +1,1 @@
+{"verdict": "ERROR", "reason_contains": "gate.exit_map cannot map exit 0; it is the only pass"}

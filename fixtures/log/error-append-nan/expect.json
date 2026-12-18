@@ -1,0 +1,1 @@
+{"verdict": "ERROR", "reason_contains": "cannot read the record: NaN is not a JSON number"}

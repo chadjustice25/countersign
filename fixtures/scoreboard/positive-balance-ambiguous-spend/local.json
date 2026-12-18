@@ -1,0 +1,15 @@
+{
+ "providers": {
+  "anthropic": {
+   "enabled": true,
+   "plan": "max",
+   "at_limit": "stop"
+  },
+  "anthropic-api": {
+   "enabled": true,
+   "balance": {
+    "reserve_usd": 5
+   }
+  }
+ }
+}

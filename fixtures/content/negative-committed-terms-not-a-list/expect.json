@@ -1,0 +1,10 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "[committed-terms]",
+ "output_contains": [
+  "error the project layer: holds terms:"
+ ],
+ "output_lacks": [
+  "12 term"
+ ]
+}

@@ -1,0 +1,9 @@
+{
+ "providers": {
+  "openrouter": {
+   "key": {
+    "token": "sk-or-v1-x"
+   }
+  }
+ }
+}

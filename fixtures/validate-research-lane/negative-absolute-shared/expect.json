@@ -1,0 +1,1 @@
+{"verdict": "FAIL", "reason_contains": "absolute-path: $.sources[0].url"}

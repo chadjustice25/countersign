@@ -1,0 +1,4 @@
+{
+ "verdict": "ERROR",
+ "reason_contains": "no file or folder at <term 1>.txt [bad-path]"
+}

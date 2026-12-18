@@ -1,0 +1,1 @@
+{"verdict": "ERROR", "reason_contains": "is not UTF-8 (line 2, byte", "output_lacks": ["\ufffd"]}

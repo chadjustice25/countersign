@@ -1,0 +1,1 @@
+{"verdict": "ERROR", "reason_contains": "harness-spec block is not valid JSON: NaN is not a JSON number"}

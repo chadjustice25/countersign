@@ -1,0 +1,76 @@
+# 001-alpha
+**Status:** open · **Assignee:** Alex (claude-code) · **Branch:** `task/002-bravo`
+
+```harness-spec
+{
+ "spec_version": 1,
+ "id": "001-alpha",
+ "family": "code",
+ "task_type": "adapter-hardening",
+ "status": "open",
+ "assignee": {
+  "person": "Alex",
+  "agent": "claude-code",
+  "model": "claude-opus-5-5"
+ },
+ "branch": "task/002-bravo",
+ "owns": [
+  "src/bravo.ts",
+  "test/bravo.test.ts"
+ ],
+ "forbids": [
+  "package.json"
+ ],
+ "read_first": [
+  "AGENTS.md",
+  "src/types.ts"
+ ],
+ "gate": {
+  "argv": [
+   "@@PROJECT@@/checks/gate.sh"
+  ],
+  "timeout_s": 120
+ },
+ "review_tier": "P2",
+ "parallel_safe": true,
+ "budget": {
+  "max_attempts": 2,
+  "max_tokens": null,
+  "max_budget_usd": null
+ },
+ "checkpoint_every_n_tool_calls": 25
+}
+```
+
+## Goal
+Harden the adapter so a malformed message is rejected with a reason.
+
+## Read first
+- `AGENTS.md`
+- `src/types.ts`
+
+## You may change
+- `src/bravo.ts`
+- `test/bravo.test.ts`
+- This file's Status line and Result section.
+
+## Build
+1. In `src/bravo.ts`, reject a message with no title and say why.
+2. Add a contract test in `test/bravo.test.ts` for each rule.
+
+## Known gaps
+- None known.
+
+## Done when
+- [ ] `npm test` passes, with the new tests among them.
+- [ ] `npm run typecheck` exits 0.
+- [ ] Result is filled in.
+
+## Out of scope
+- Any other adapter.
+
+## Result
+*Filled in by the assignee before review.*
+
+## Review
+*Filled in by the lead.*

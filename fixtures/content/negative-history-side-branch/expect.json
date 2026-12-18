@@ -1,0 +1,15 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "private-term-history x1",
+ "output_contains": [
+  "error history s.txt (blob "
+ ],
+ "json": [
+  [
+   [
+    "commits"
+   ],
+   2
+  ]
+ ]
+}

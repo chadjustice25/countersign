@@ -1,0 +1,7 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "personal-loosens x1",
+ "output_contains": [
+  "providers.openrouter.key: a personal layer may not change key"
+ ]
+}

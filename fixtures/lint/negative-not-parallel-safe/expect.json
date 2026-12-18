@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "parallel_safe is not true, and the batch was given as --parallel"
+}

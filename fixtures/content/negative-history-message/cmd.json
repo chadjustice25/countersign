@@ -1,0 +1,8 @@
+{
+ "argv": [
+  "check",
+  "--history"
+ ],
+ "git": true,
+ "message": "Import from the Zebrafish repository"
+}

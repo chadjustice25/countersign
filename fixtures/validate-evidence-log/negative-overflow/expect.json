@@ -1,0 +1,1 @@
+{"verdict": "FAIL", "reason_contains": "parse x1", "output_contains": ["invalid JSON: 1e999 is too large to be a finite number"]}

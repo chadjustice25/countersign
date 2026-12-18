@@ -1,0 +1,14 @@
+{
+ "argv": [
+  "check",
+  "sub/a.txt"
+ ],
+ "git": true,
+ "steps": [
+  {
+   "link": {
+    "sub": "clean"
+   }
+  }
+ ]
+}

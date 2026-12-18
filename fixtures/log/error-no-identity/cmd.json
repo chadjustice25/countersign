@@ -1,0 +1,18 @@
+{
+ "argv": [
+  "start",
+  "--model",
+  "claude-opus-5-5",
+  "--goal",
+  "fixture goal",
+  "--usage",
+  "session=5",
+  "--usage",
+  "weekly=30"
+ ],
+ "env": {
+  "CLAUDECODE": "1",
+  "CLAUDE_EFFORT": "high"
+ },
+ "identity": null
+}

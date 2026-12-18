@@ -1,0 +1,1 @@
+{"verdict": "PASS", "reason_contains": "1 null-field flag(s)", "output_contains": ["session_start.effort: null in the last 3 of 4 session(s)"], "json": [[["null_fields", 0, "field"], "effort"]]}

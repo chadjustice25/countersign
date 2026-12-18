@@ -1,0 +1,13 @@
+{
+ "argv": [
+  "attempt",
+  "--gate-json",
+  "@@CASE@@/gate.json",
+  "--attempt",
+  "1",
+  "--engine",
+  "e",
+  "--outcome",
+  "retry"
+ ]
+}

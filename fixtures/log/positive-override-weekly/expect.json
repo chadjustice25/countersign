@@ -1,0 +1,12 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "appended override",
+ "record": {
+  "record_type": "override",
+  "provider": "anthropic",
+  "window": "weekly",
+  "reason": "a week on the harness",
+  "expires_at": "2026-10-30T11:00:00-07:00",
+  "actor": "Alex"
+ }
+}

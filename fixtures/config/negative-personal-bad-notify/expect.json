@@ -1,0 +1,29 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "must be a list drawn from file, mac, push",
+ "json": [
+  [
+   [
+    "configs",
+    "project",
+    "personal_applied"
+   ],
+   false
+  ],
+  [
+   [
+    "configs",
+    "project",
+    "values",
+    "hooks",
+    "post-tool-use-validate",
+    "notify"
+   ],
+   [
+    "file",
+    "mac",
+    "push"
+   ]
+  ]
+ ]
+}

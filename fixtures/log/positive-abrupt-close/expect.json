@@ -1,0 +1,1 @@
+{"verdict": "PASS", "reason_contains": "appended session_end", "file": "2026-10-23_Alex_0badcafe.jsonl", "record": {"abrupt": true, "session_id": "0badcafe-1111-4111-8111-111111111111"}}

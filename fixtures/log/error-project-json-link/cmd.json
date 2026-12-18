@@ -1,0 +1,21 @@
+{
+ "argv": [
+  "start",
+  "--usage",
+  "weekly=10",
+  "--model",
+  "claude-opus-5-5",
+  "--goal",
+  "g",
+  "--orchestrator",
+  "claude-code"
+ ],
+ "repo": {
+  "untracked": {
+   "outside/project.json": "{\"project\": \"fixture\", \"shared\": false}"
+  },
+  "links": {
+   ".harness/project.json": "../outside/project.json"
+  }
+ }
+}

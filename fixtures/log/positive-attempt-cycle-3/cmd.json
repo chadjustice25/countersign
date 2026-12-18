@@ -1,0 +1,14 @@
+{
+ "stdin": "{\"task_id\": \"001-syncer\", \"gate\": \"unit\", \"verdict\": \"FAIL\", \"reason\": \"lint: 4 errors in syncer.ts\", \"duration_ms\": 900}",
+ "argv": [
+  "attempt",
+  "--gate-json",
+  "-",
+  "--engine",
+  "claude-code-agent",
+  "--attempt",
+  "6",
+  "--outcome",
+  "escalate"
+ ]
+}

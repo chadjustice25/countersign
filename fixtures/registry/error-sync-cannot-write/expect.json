@@ -1,0 +1,7 @@
+{
+ "verdict": "ERROR",
+ "reason_contains": "ERROR registry: cannot write .claude/agents/harness-",
+ "output_contains": [
+  "0 of 4 lane file(s) written before it, none removed"
+ ]
+}

@@ -1,0 +1,8 @@
+{
+ "verdict": "ERROR",
+ "output_contains": [
+  "ERROR config: project project.json",
+  "/.harness is a link",
+  "[layer-link]"
+ ]
+}

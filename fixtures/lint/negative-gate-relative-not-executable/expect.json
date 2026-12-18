@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "gate.argv[0] checks/not-exec.sh (resolved to <project>/checks/not-exec.sh) is not executable"
+}

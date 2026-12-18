@@ -1,0 +1,4 @@
+{
+ "verdict": "ERROR",
+ "reason_contains": "provider anthropic is not paced on a balance"
+}

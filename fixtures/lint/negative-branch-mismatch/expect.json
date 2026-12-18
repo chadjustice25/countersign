@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "the Branch line says 'task/001-other', the header says 'task/001-alpha'"
+}

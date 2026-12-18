@@ -1,0 +1,18 @@
+{
+ "models": {
+  "claude-x-1": {
+   "provider": "anthropic",
+   "efforts": [],
+   "status": "active",
+   "choose": "policy"
+  }
+ },
+ "lanes": {
+  "x": {
+   "engine": "claude-code-agent",
+   "model": "claude-x-1",
+   "effort": null,
+   "use_for": "fixture"
+  }
+ }
+}

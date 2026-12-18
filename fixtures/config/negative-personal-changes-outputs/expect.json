@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "hooks.post-tool-use-validate.outputs is a project change, made in a commit"
+}

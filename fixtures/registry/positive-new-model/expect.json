@@ -1,0 +1,1 @@
+{"verdict": "PASS", "reason_contains": "6 written, 0 removed", "files": {".claude/agents/harness-sonnet-medium.md": "model: claude-sonnet-6-0", ".claude/agents/harness-sonnet6-xhigh.md": "effort: xhigh", ".claude/agents/harness-mine.md": "tools: \"Read, Grep\"\n---\n\nProject-specific lane prompt.", ".claude/agents/harness-codex-default.md": null}}

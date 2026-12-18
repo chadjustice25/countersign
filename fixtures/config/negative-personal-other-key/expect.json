@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "shared is a project change, made in a commit"
+}

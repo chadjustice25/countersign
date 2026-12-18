@@ -1,0 +1,1 @@
+{"hooks": {"post-tool-use-validate": {"mode": "block", "outputs": [{"glob": "logs/*.jsonl", "rules": "evidence-log"}]}}}

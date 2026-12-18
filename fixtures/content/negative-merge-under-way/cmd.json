@@ -1,0 +1,47 @@
+{
+ "argv": [
+  "check"
+ ],
+ "git": true,
+ "steps": [
+  {
+   "git": [
+    "checkout",
+    "-q",
+    "-b",
+    "side"
+   ]
+  },
+  {
+   "write": {
+    "a.txt": "side zebrafish\n"
+   }
+  },
+  {
+   "commit": "side"
+  },
+  {
+   "git": [
+    "checkout",
+    "-q",
+    "-"
+   ]
+  },
+  {
+   "write": {
+    "a.txt": "main zebrafish\n"
+   }
+  },
+  {
+   "commit": "main"
+  },
+  {
+   "git_fails": [
+    "-c",
+    "merge.conflictStyle=merge",
+    "merge",
+    "side"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,8 @@
+{
+ "providers": {
+  "anthropic": {
+   "enabled": true,
+   "at_limit": "continue"
+  }
+ }
+}

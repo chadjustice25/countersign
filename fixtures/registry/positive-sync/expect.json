@@ -1,0 +1,1 @@
+{"verdict": "PASS", "reason_contains": "4 written, 0 removed", "files": {".claude/agents/harness-sonnet-medium.md": "model: claude-sonnet-5-5\neffort: medium", ".claude/agents/harness-opus-high.md": "model: claude-opus-5-5\neffort: high", ".claude/agents/harness-glm-openrouter.md": null}}

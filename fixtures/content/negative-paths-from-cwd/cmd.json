@@ -1,0 +1,7 @@
+{
+ "argv": [
+  "check",
+  "a.txt"
+ ],
+ "cwd": "src"
+}

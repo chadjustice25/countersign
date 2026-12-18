@@ -1,0 +1,13 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "appended session_start",
+ "record": {
+  "balances": [
+   {
+    "provider": "openrouter",
+    "usd": null,
+    "source": "unavailable"
+   }
+  ]
+ }
+}

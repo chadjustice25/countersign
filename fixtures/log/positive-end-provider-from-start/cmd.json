@@ -1,0 +1,29 @@
+{
+ "argv": [
+  "end",
+  "--usage",
+  "weekly=33",
+  "--concurrent",
+  "none known"
+ ],
+ "identity": {
+  "actor": "Alex",
+  "machine": "dev-host"
+ },
+ "personal": {
+  "registry.json": {
+   "providers": {
+    "anthropic": {
+     "enabled": true,
+     "plan": "max",
+     "at_limit": "stop"
+    },
+    "google": {
+     "enabled": true,
+     "plan": "pro",
+     "at_limit": "stop"
+    }
+   }
+  }
+ }
+}

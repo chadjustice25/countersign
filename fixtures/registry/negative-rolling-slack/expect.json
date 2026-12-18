@@ -1,0 +1,7 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "bad-pace",
+ "output_contains": [
+  "a rolling window takes stop_pct only"
+ ]
+}

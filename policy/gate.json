@@ -1,0 +1,10 @@
+{
+  "notes": "What a gate inherits and how much of its output is held (F01, I11; step RV). A gate gets only env.pass, the names its spec lists in gate.env, and HARNESS_*; nothing else from the caller's environment. The second row is what programs on Windows need to start (W1); a name not set on a machine is not passed. Each output stream is held up to output.max_bytes, keeping the end, where the result line is. A project may add names here in a reviewed commit; a personal layer may only drop names or lower the cap (D63). Check with `harness config check gate`.",
+  "env": {
+    "pass": ["HOME", "LANG", "LC_ALL", "LC_CTYPE", "LOGNAME", "PATH", "SHELL", "TERM", "TMPDIR", "TZ", "USER",
+             "APPDATA", "COMSPEC", "LOCALAPPDATA", "PATHEXT", "SYSTEMROOT", "TEMP", "TMP", "USERPROFILE"]
+  },
+  "output": {
+    "max_bytes": 1048576
+  }
+}

@@ -1,0 +1,12 @@
+{
+ "models": {
+  "sonnet": {
+   "provider": "anthropic",
+   "efforts": [
+    "medium"
+   ],
+   "status": "active",
+   "choose": "policy"
+  }
+ }
+}

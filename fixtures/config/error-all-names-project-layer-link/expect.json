@@ -1,0 +1,7 @@
+{
+ "verdict": "ERROR",
+ "output_contains": [
+  "ERROR config: project lint.json",
+  "[layer-link]"
+ ]
+}

@@ -1,0 +1,14 @@
+{
+ "providers": {
+  "anthropic": {
+   "enabled": true,
+   "at_limit": {
+    "spill_to": "google"
+   }
+  },
+  "google": {
+   "enabled": true,
+   "at_limit": "stop"
+  }
+ }
+}

@@ -1,0 +1,26 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "PASS scoreboard",
+ "output_contains": [
+  "openrouter:balance: $4.05",
+  "reserve $1: above it"
+ ],
+ "json": [
+  [
+   [
+    "pace",
+    "openrouter:balance",
+    "stopped"
+   ],
+   false
+  ],
+  [
+   [
+    "pace",
+    "openrouter:balance",
+    "estimate_usd"
+   ],
+   4.05
+  ]
+ ]
+}

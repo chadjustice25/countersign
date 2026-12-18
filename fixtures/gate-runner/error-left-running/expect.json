@@ -1,0 +1,1 @@
+{"verdict": "ERROR", "reason_contains": "exited 0 but a process it started held its output open", "timeout_s": 2, "max_duration_s": 6, "pids_file": "pids.txt"}

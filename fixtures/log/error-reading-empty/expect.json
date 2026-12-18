@@ -1,0 +1,4 @@
+{
+ "verdict": "ERROR",
+ "reason_contains": "a reading needs at least one --usage, --balance or --key"
+}

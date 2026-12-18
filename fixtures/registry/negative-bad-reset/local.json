@@ -1,0 +1,17 @@
+{
+ "providers": {
+  "google": {
+   "pace": {
+    "windows": {
+     "weekly": {
+      "reset": {
+       "weekday": "friday",
+       "time": "12:00",
+       "zone": "Mars/Olympus"
+      }
+     }
+    }
+   }
+  }
+ }
+}

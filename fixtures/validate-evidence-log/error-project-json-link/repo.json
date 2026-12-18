@@ -1,0 +1,1 @@
+{"untracked": {"outside/project.json": "{\"project\": \"fixture\", \"shared\": false}"}, "links": {".harness/project.json": "../outside/project.json"}, "tracked": {".harness/project.json": "{\"project\": \"fixture\"}"}}

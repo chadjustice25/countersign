@@ -1,0 +1,32 @@
+{
+ "argv": [
+  "reading",
+  "--key",
+  "openrouter",
+  "--usage",
+  "weekly=50"
+ ],
+ "keychain": {
+  "key": "fixturekeyfixturekeyfixturekey"
+ },
+ "server": {
+  "status": 200,
+  "body": {
+   "data": {
+    "label": "harness",
+    "limit": null,
+    "limit_remaining": null,
+    "limit_reset": null,
+    "usage": 1.23,
+    "usage_daily": 0.08,
+    "usage_weekly": 0.3,
+    "usage_monthly": 1.23,
+    "is_free_tier": false,
+    "is_management_key": false,
+    "expires_at": null,
+    "budgets": [],
+    "effective_budget": null
+   }
+  }
+ }
+}

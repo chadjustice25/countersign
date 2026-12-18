@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "'src/bravo.ts' is owned by"
+}

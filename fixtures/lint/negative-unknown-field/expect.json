@@ -1,0 +1,7 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "unknown-field",
+ "output_contains": [
+  "'ownz' is not a spec field"
+ ]
+}

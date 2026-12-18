@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "the task owns its own gate ('checks/' covers checks/gate.sh)"
+}

@@ -1,0 +1,4 @@
+{
+ "verdict": "ERROR",
+ "reason_contains": "has no is_management_key flag; a key of unknown kind is not read"
+}

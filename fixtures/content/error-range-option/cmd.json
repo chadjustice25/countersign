@@ -1,0 +1,8 @@
+{
+ "argv": [
+  "check",
+  "--history",
+  "--range=--output=out.txt"
+ ],
+ "git": true
+}

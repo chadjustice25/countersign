@@ -1,0 +1,8 @@
+{
+ "providers": {
+  "openrouter": {
+   "billing": "plan",
+   "enabled": true
+  }
+ }
+}

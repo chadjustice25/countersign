@@ -1,0 +1,19 @@
+{
+ "argv": [
+  "attempt",
+  "--gate-json",
+  "@@CASE@@/gate.json",
+  "--attempt",
+  "1",
+  "--engine",
+  "claude-code-agent",
+  "--outcome",
+  "retry",
+  "--usage-source",
+  "completion_report",
+  "--total-tokens",
+  "41000",
+  "--tool-uses",
+  "37"
+ ]
+}

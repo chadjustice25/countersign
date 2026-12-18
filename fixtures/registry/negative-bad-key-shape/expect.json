@@ -1,0 +1,7 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "bad-key x1",
+ "output_contains": [
+  "providers.openrouter.key: keys are expiry_warn_days, keychain, notes, timeout_s, url"
+ ]
+}

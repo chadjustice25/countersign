@@ -1,0 +1,35 @@
+{
+ "providers": {
+  "anthropic": {
+   "pace": {
+    "windows": {
+     "weekly": {
+      "reset": {
+       "weekday": "friday",
+       "time": "11:40",
+       "zone": "America/Los_Angeles"
+      },
+      "slack_pct": 20
+     }
+    }
+   }
+  },
+  "google": {
+   "pace": {
+    "windows": {
+     "weekly": {
+      "reset": {
+       "weekday": "friday",
+       "time": "12:00",
+       "zone": "America/Los_Angeles"
+      },
+      "slack_pct": 5
+     },
+     "session": {
+      "stop_pct": 90
+     }
+    }
+   }
+  }
+ }
+}

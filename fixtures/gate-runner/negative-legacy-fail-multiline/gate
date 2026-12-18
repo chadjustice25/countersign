@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+echo "npm test output"
+echo "FAIL(fixture): touched unowned files:
+src/other.ts" >&2
+exit 1

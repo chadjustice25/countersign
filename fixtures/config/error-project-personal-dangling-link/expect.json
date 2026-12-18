@@ -1,0 +1,10 @@
+{
+ "verdict": "ERROR",
+ "reason_contains": "ERROR config: project: cannot read personal project.json",
+ "output_contains": [
+  "personal layer: unreadable, not applied"
+ ],
+ "output_lacks": [
+  "personal layer: absent"
+ ]
+}

@@ -1,0 +1,15 @@
+{
+ "argv": [
+  "start",
+  "--model",
+  "m",
+  "--goal",
+  "g",
+  "--usage",
+  "weekly=nan"
+ ],
+ "env": {
+  "CLAUDECODE": "1",
+  "CLAUDE_EFFORT": "high"
+ }
+}

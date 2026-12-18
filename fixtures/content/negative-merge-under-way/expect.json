@@ -1,0 +1,9 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "private-term x3",
+ "output_contains": [
+  "error a.txt:2: term 1 [private-term]",
+  "error a.txt:4: term 1 [private-term]",
+  "error a.txt (staged):1: term 1 [private-term]"
+ ]
+}

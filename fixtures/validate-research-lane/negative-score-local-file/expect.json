@@ -1,0 +1,1 @@
+{"verdict": "FAIL", "reason_contains": "bad-url: $.scores.terrain.source_urls[0]"}

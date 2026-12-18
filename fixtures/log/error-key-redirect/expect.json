@@ -1,0 +1,7 @@
+{
+ "verdict": "ERROR",
+ "reason_contains": "openrouter answered 302 to GET /api/v1/key",
+ "requests": [
+  "/api/v1/key"
+ ]
+}

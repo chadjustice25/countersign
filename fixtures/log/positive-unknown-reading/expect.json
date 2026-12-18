@@ -1,0 +1,1 @@
+{"verdict": "PASS", "reason_contains": "appended session_start", "record": {"orchestrator": "codex", "effort": null, "plan_usage": [{"provider": "openai", "plan": "pro", "window": "weekly", "pct": null, "source": "unavailable"}]}}

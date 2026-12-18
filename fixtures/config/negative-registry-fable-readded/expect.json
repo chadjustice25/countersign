@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "may not change the choose of claude-fable-5-1 (\"person\" -> \"policy\")"
+}

@@ -1,0 +1,7 @@
+{
+ "verdict": "ERROR",
+ "reason_contains": "personal-not-allowed x1",
+ "output_contains": [
+  "error the personal layer: a personal layer may set only terms and notes; it sets 1 other key(s)"
+ ]
+}

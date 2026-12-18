@@ -1,0 +1,8 @@
+{
+ "terms": [
+  {
+   "term": "zebrafish",
+   "regex": true
+  }
+ ]
+}

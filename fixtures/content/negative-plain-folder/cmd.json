@@ -1,0 +1,8 @@
+{
+ "argv": [
+  "check"
+ ],
+ "untracked": {
+  "sub/notes.txt": "zebrafish\n"
+ }
+}

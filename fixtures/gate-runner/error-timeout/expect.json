@@ -1,0 +1,1 @@
+{"verdict": "ERROR", "reason_contains": "timeout after 2s", "timeout_s": 2, "max_duration_s": 6, "pids_file": "pids.txt"}

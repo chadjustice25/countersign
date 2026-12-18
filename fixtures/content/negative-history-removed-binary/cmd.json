@@ -1,0 +1,13 @@
+{
+ "argv": [
+  "check",
+  "--history"
+ ],
+ "git": true,
+ "second_commit": {
+  "remove": [
+   "data.bin"
+  ],
+  "message": "remove the data"
+ }
+}

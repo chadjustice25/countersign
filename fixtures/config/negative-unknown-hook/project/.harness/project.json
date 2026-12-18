@@ -1,0 +1,7 @@
+{
+ "hooks": {
+  "pre-spawn": {
+   "mode": "report"
+  }
+ }
+}

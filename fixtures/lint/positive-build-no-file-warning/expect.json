@@ -1,0 +1,7 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "1 warning(s)",
+ "output_contains": [
+  "Build item names no file: '1. Make it robust.'"
+ ]
+}

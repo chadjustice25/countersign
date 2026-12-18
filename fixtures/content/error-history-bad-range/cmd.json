@@ -1,0 +1,9 @@
+{
+ "argv": [
+  "check",
+  "--history",
+  "--range",
+  "no-such-ref"
+ ],
+ "git": true
+}

@@ -1,0 +1,15 @@
+{
+ "argv": [
+  "reading",
+  "--key",
+  "openrouter"
+ ],
+ "keychain": {
+  "key": "fixturekeyfixturekeyfixturekey"
+ },
+ "server": {
+  "status": 302,
+  "body": {},
+  "location": "/elsewhere"
+ }
+}

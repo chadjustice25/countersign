@@ -1,0 +1,10 @@
+{
+ "models": {
+  "mistral-large-3": {
+   "provider": "mistral",
+   "efforts": [],
+   "status": "active",
+   "choose": "policy"
+  }
+ }
+}

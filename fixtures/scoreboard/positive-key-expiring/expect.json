@@ -1,0 +1,41 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "PASS scoreboard",
+ "output_contains": [
+  "expires 2026-11-01T03:00:00+00:00 (in 7 days): WARN, within 14 days; make a new key before then (D68)"
+ ],
+ "json": [
+  [
+   [
+    "pace",
+    "openrouter:key",
+    "expiring"
+   ],
+   true
+  ],
+  [
+   [
+    "pace",
+    "openrouter:key",
+    "expired"
+   ],
+   false
+  ],
+  [
+   [
+    "pace",
+    "openrouter:key",
+    "stopped"
+   ],
+   false
+  ],
+  [
+   [
+    "pace",
+    "openrouter:key",
+    "days_to_expiry"
+   ],
+   7.0
+  ]
+ ]
+}

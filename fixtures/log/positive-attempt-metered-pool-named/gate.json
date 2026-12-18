@@ -1,0 +1,11 @@
+{
+ "task_id": "001-syncer",
+ "gate": "unit",
+ "verdict": "FAIL",
+ "exit_code": 1,
+ "gate_exit": 1,
+ "reason": "2 of 14 tests failed: syncer retries",
+ "legacy": false,
+ "duration_ms": 900,
+ "retry_input": []
+}

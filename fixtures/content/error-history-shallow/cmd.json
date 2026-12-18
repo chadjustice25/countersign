@@ -1,0 +1,12 @@
+{
+ "argv": [
+  "check",
+  "--history"
+ ],
+ "git": true,
+ "steps": [
+  {
+   "shallow": true
+  }
+ ]
+}

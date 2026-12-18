@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "vendor/checks/gate.sh) does not exist"
+}

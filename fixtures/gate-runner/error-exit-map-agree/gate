@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+echo "ERROR fixture: ruff could not read pyproject.toml" >&2
+exit 2

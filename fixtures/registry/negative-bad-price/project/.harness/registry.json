@@ -1,0 +1,10 @@
+{
+ "models": {
+  "z-ai/glm-5.2": {
+   "price_usd_per_mtok": {
+    "input": -1,
+    "output": 2
+   }
+  }
+ }
+}

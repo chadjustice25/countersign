@@ -1,0 +1,6 @@
+{
+ "argv": [
+  "append"
+ ],
+ "stdin": "{\"record_type\": \"task\", \"task_id\": \"001-syncer\", \"spec\": \"docs/tasks/001-syncer.md\", \"family\": \"code\", \"task_type\": \"unit-test\", \"routing\": {\"provider\": \"anthropic\", \"model_id\": \"claude-sonnet-5-5\", \"spawn_alias\": \"sonnet\", \"effort\": \"medium\", \"engine\": \"claude-code-agent\", \"override\": false}, \"review_tier\": \"P2\", \"estimate_id\": null}"
+}

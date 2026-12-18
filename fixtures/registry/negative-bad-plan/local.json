@@ -1,0 +1,7 @@
+{
+ "providers": {
+  "anthropic": {
+   "plan": "Max Plan"
+  }
+ }
+}

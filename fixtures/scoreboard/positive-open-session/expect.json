@@ -1,0 +1,1 @@
+{"verdict": "PASS", "reason_contains": "2 session(s), 1 open (bbbbbbbb)", "json": [[["sessions", 1, "status"], "open"], [["pace", "anthropic:weekly", "over"], false], [["pace", "anthropic:weekly", "pct"], 20]]}

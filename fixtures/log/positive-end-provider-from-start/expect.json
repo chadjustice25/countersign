@@ -1,0 +1,15 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "appended session_end",
+ "record": {
+  "plan_usage": [
+   {
+    "provider": "google",
+    "plan": "pro",
+    "window": "weekly",
+    "pct": 33,
+    "source": "reported_by_user"
+   }
+  ]
+ }
+}

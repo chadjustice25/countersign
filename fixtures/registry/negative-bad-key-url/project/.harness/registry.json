@@ -1,0 +1,9 @@
+{
+ "providers": {
+  "openrouter": {
+   "key": {
+    "url": "http://openrouter.ai/api/v1/key"
+   }
+  }
+ }
+}

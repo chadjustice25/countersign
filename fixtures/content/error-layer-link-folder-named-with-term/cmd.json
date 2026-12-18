@@ -1,0 +1,9 @@
+{
+ "argv": [
+  "check"
+ ],
+ "under": "zebrafish",
+ "never_printed": [
+  "zebrafish"
+ ]
+}

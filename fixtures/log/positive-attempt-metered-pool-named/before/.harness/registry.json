@@ -1,0 +1,24 @@
+{
+ "providers": {
+  "anthropic-api": {
+   "label": "Anthropic API account",
+   "billing": "metered",
+   "spend_needs_approval": true,
+   "enabled": false,
+   "balance": {
+    "max_age_days": 7
+   }
+  }
+ },
+ "models": {
+  "claude-opus-5-5-api": {
+   "id": "claude-opus-5-5",
+   "provider": "anthropic-api",
+   "efforts": [
+    "high"
+   ],
+   "status": "active",
+   "choose": "policy"
+  }
+ }
+}

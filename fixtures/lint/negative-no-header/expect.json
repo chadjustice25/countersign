@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "docs/tasks/002-bravo.md has no harness-spec block"
+}

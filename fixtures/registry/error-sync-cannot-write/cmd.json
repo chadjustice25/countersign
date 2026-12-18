@@ -1,0 +1,8 @@
+{
+ "argv": [
+  "sync"
+ ],
+ "write": {
+  ".claude/agents": "a file where the lane folder goes\n"
+ }
+}

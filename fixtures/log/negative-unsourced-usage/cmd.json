@@ -1,0 +1,15 @@
+{
+ "argv": [
+  "attempt",
+  "--gate-json",
+  "@@CASE@@/gate.json",
+  "--attempt",
+  "1",
+  "--engine",
+  "e",
+  "--outcome",
+  "retry",
+  "--total-tokens",
+  "5000"
+ ]
+}

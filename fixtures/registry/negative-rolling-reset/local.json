@@ -1,0 +1,16 @@
+{
+ "providers": {
+  "anthropic": {
+   "pace": {
+    "windows": {
+     "session": {
+      "reset": {
+       "time": "16:00",
+       "zone": "America/Los_Angeles"
+      }
+     }
+    }
+   }
+  }
+ }
+}

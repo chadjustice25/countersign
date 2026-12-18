@@ -1,0 +1,14 @@
+{
+ "providers": {
+  "google": {
+   "weekly_reset": {
+    "weekday": "friday",
+    "time": "11:00",
+    "zone": "America/Los_Angeles"
+   },
+   "pace": {
+    "session_stop_pct": 85
+   }
+  }
+ }
+}

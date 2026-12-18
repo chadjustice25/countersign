@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "may not change billing (\"metered\" -> \"plan\")"
+}

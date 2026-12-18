@@ -1,0 +1,10 @@
+{
+ "argv": [
+  "reading",
+  "--key",
+  "anthropic"
+ ],
+ "keychain": {
+  "key": "fixturekeyfixturekeyfixturekey"
+ }
+}

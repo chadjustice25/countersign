@@ -1,0 +1,1 @@
+{"verdict": "PASS", "reason_contains": "PASS log: appended session_start", "record": {"plan_usage": [{"provider": "anthropic", "plan": "max", "window": "session", "pct": 5, "source": "reported_by_user"}, {"provider": "anthropic", "plan": "max", "window": "weekly", "pct": 30, "source": "reported_by_user"}]}}

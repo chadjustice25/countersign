@@ -1,0 +1,10 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "private-term-history x1",
+ "output_contains": [
+  " author: term 2 [private-term-history]"
+ ],
+ "output_lacks": [
+  " committer: "
+ ]
+}

@@ -1,0 +1,13 @@
+{
+ "providers": {
+  "google": {
+   "pace": {
+    "windows": {
+     "weekly": {
+      "slack_pct": 150
+     }
+    }
+   }
+  }
+ }
+}

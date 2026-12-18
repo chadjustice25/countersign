@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "model 'claude-sonnet-9-9' is not a registry model"
+}

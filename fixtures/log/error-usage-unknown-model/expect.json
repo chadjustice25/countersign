@@ -1,0 +1,4 @@
+{
+ "verdict": "ERROR",
+ "reason_contains": "names no provider, and model 'mystery-model' is not in the registry"
+}

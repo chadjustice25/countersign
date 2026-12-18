@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "checkpoint_every_n_tool_calls must be a whole number above 0"
+}

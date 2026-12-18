@@ -1,0 +1,31 @@
+{
+ "providers": {
+  "anthropic": {
+   "enabled": true,
+   "plan": "max",
+   "pace": {
+    "windows": {
+     "weekly": {
+      "reset": {
+       "weekday": "friday",
+       "time": "11:00",
+       "zone": "America/Los_Angeles"
+      }
+     }
+    }
+   },
+   "at_limit": "stop"
+  },
+  "openrouter": {
+   "enabled": true
+  }
+ },
+ "models": {
+  "my-local-model": {
+   "provider": "anthropic",
+   "efforts": [],
+   "status": "unverified",
+   "choose": "policy"
+  }
+ }
+}

@@ -1,0 +1,1 @@
+{"schema_version": 1, "ts": "2026-10-24T19:00:00-07:00", "session_id": "abcdef12-0000-4000-8000-000000000000", "actor": "Alex", "machine": "dev-host", "project": "fixture", "record_type": "usage_reading", "balances": [], "plan_usage": [{"provider": "anthropic", "plan": "max", "window": "session", "pct": 3, "source": "reported_by_user", "resets_at": "16:06"}]}

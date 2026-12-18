@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "routing resolves to model \"sonnet\" on engine \"claude-sdk\": an alias or unset"
+}

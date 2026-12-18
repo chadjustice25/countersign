@@ -1,0 +1,13 @@
+{
+ "providers": {
+  "openrouter": {
+   "key": {
+    "keychain": {
+     "service": "Harness OR"
+    },
+    "timeout_s": 0,
+    "expiry_warn_days": -1
+   }
+  }
+ }
+}
