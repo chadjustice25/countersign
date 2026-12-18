@@ -1,0 +1,25 @@
+{
+ "argv": [
+  "check",
+  "--history"
+ ],
+ "git": true,
+ "steps": [
+  {
+   "write": {
+    "README.md\nprivate": "contact: zebrafish\n"
+   }
+  },
+  {
+   "commit": "add"
+  },
+  {
+   "remove": [
+    "README.md\nprivate"
+   ]
+  },
+  {
+   "commit": "drop"
+  }
+ ]
+}

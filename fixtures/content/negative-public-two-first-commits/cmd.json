@@ -1,0 +1,53 @@
+{
+ "argv": [
+  "check"
+ ],
+ "git": true,
+ "steps": [
+  {
+   "git": [
+    "branch",
+    "-m",
+    "trunk"
+   ]
+  },
+  {
+   "git": [
+    "checkout",
+    "-q",
+    "--orphan",
+    "other"
+   ]
+  },
+  {
+   "write": {
+    "other.txt": "clean\n"
+   }
+  },
+  {
+   "commit": "another history"
+  },
+  {
+   "git": [
+    "checkout",
+    "-q",
+    "-f",
+    "trunk"
+   ]
+  },
+  {
+   "git": [
+    "merge",
+    "-q",
+    "--allow-unrelated-histories",
+    "--no-edit",
+    "other"
+   ]
+  },
+  {
+   "write": {
+    "README.md": "contact: zebrafish\n"
+   }
+  }
+ ]
+}

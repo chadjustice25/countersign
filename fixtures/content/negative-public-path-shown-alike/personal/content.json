@@ -1,0 +1,16 @@
+{
+ "terms": [
+  {
+   "term": "kokoko",
+   "public_in": [
+    {
+     "repository": "<first-commit>",
+     "where": [
+      "kokokoko.txt"
+     ]
+    }
+   ]
+  },
+  "quokka-lab"
+ ]
+}

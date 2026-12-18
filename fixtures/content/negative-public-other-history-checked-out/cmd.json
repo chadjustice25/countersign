@@ -1,0 +1,24 @@
+{
+ "argv": [
+  "check"
+ ],
+ "git": true,
+ "steps": [
+  {
+   "git": [
+    "checkout",
+    "-q",
+    "--orphan",
+    "other"
+   ]
+  },
+  {
+   "write": {
+    "README.md": "contact: zebrafish\n"
+   }
+  },
+  {
+   "commit": "another history"
+  }
+ ]
+}

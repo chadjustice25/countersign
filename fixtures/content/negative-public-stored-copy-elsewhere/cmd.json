@@ -1,0 +1,13 @@
+{
+ "argv": [
+  "check",
+  "--history"
+ ],
+ "git": true,
+ "second_commit": {
+  "remove": [
+   "old/README.md"
+  ],
+  "message": "drop the copy"
+ }
+}

@@ -1,0 +1,7 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "0 hits",
+ "output_contains": [
+  "1 hit(s) of 1 term(s) public here"
+ ]
+}

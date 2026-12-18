@@ -1,0 +1,16 @@
+{
+ "argv": [
+  "check",
+  "--history"
+ ],
+ "git": true,
+ "tag_message": "release",
+ "steps": [
+  {
+   "craft": "tag",
+   "of": "v1",
+   "header": "tagger zebrafish",
+   "ref": "refs/tags/crafted"
+  }
+ ]
+}

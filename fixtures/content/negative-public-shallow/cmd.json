@@ -1,0 +1,11 @@
+{
+ "argv": [
+  "check"
+ ],
+ "git": true,
+ "steps": [
+  {
+   "shallow": true
+  }
+ ]
+}

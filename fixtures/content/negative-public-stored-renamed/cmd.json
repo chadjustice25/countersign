@@ -1,0 +1,19 @@
+{
+ "argv": [
+  "check",
+  "--history"
+ ],
+ "git": true,
+ "steps": [
+  {
+   "git": [
+    "mv",
+    "notes/private.txt",
+    "README.md"
+   ]
+  },
+  {
+   "commit": "rename"
+  }
+ ]
+}

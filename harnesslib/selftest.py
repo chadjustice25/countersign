@@ -918,13 +918,25 @@ def case_terms(personal: str, project: str) -> List[str]:
                     quoted.append(s)
             found = list(strings(data, {"exclude"})) + [s for s in quoted
                                                         if not (isinstance(data, dict) and s in map(str, data.get("exclude") or []))]
-        said: Set[str] = set()  # what a term's `public_in` holds is not private: a repository's name and places in it
+        # What a well-formed `public_in` holds is not private: its two key names, a repository's first commit,
+        # and the places named. That is so by position, never by value: a string that is also written anywhere
+        # else in the layer (a term that is its own path, say) stays private, and so does all of a malformed one.
+        places: Dict[str, int] = {}
 
         def public(node: object) -> None:
             if isinstance(node, dict):
                 for key, value in node.items():
-                    if key == "public_in":
-                        said.update(strings(value, set()))
+                    if key == "public_in" and isinstance(value, list):
+                        for item in value:
+                            if not isinstance(item, dict):
+                                continue
+                            said = [k for k in ("repository", "where") if k in item]
+                            if isinstance(item.get("repository"), str) and re.fullmatch("[0-9a-f]{40}", item["repository"]):
+                                said.append(item["repository"])
+                            if isinstance(item.get("where"), list):
+                                said += [w for w in item["where"] if isinstance(w, str)]
+                            for text in said:
+                                places[text] = places.get(text, 0) + 1
                     else:
                         public(value)
             elif isinstance(node, list):
@@ -933,7 +945,7 @@ def case_terms(personal: str, project: str) -> List[str]:
         if not committed:
             public(data)
         for text in found:
-            if text in said:
+            if places.get(text) and found.count(text) <= 2 * places[text]:  # each is in `found` twice: read, and as quoted
                 continue
             for part in re.split("[\ud800-\udfff]", text.strip()):  # around what no output can hold: the rest must not show
                 if len(part) >= 3 and part not in CONTENT_KEYS and part not in out:
@@ -971,6 +983,8 @@ def run_content(case_dir: str, tmp: str, expect: Dict[str, object]) -> Run:
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         subprocess.run(["git", "init", "-q", root], check=True, stdin=subprocess.DEVNULL)
         commit(str(cmd.get("message", "fixture")))
+        first = subprocess.run(["git", "-C", root, "rev-parse", "--verify", "HEAD^{commit}"], check=True,
+                               stdout=subprocess.PIPE).stdout.decode().strip()
         second = cmd.get("second_commit")
         if isinstance(second, dict):
             for rel in second.get("remove") or []:
@@ -1000,6 +1014,22 @@ def run_content(case_dir: str, tmp: str, expect: Dict[str, object]) -> Run:
                     elif os.path.lexists(at):
                         os.remove(at)
                     os.symlink(str(target), at)
+            elif "craft" in step:  # an object git reads and would not write: a header line added, or text put after one
+                kind = str(step["craft"])
+                raw = subprocess.run(["git", "-C", root, "cat-file", kind, str(step["of"])], check=True,
+                                     stdout=subprocess.PIPE).stdout
+                head, gap, rest = raw.partition(b"\n\n")
+                if "header" in step:
+                    head += b"\n" + str(step["header"]).encode()
+                else:
+                    rows = head.split(b"\n")
+                    at = [i for i, row in enumerate(rows) if row.startswith(str(step["after"]).encode() + b" ")][0]
+                    rows[at] += str(step["text"]).encode()
+                    head = b"\n".join(rows)
+                made = subprocess.run(["git", "-C", root, "hash-object", "--literally", "-t", kind, "-w", "--stdin"],
+                                      input=head + gap + rest, check=True, stdout=subprocess.PIPE).stdout.decode().strip()
+                subprocess.run(["git", "-C", root, "update-ref", str(step["ref"]), made], check=True,
+                               stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             elif step.get("shallow"):  # as a clone of depth 1 is: HEAD's commit is the edge
                 head = subprocess.run(["git", "-C", root, "rev-parse", "HEAD"], check=True, stdout=subprocess.PIPE).stdout
                 with open(os.path.join(root, ".git", "shallow"), "wb") as fh:
@@ -1007,21 +1037,40 @@ def run_content(case_dir: str, tmp: str, expect: Dict[str, object]) -> Run:
             else:
                 raise ValueError(f"cmd.json step not understood: {sorted(step)}")
     layer = os.path.join(env["HARNESS_CONFIG_HOME"], "content.json")
-    if cmd.get("git") and os.path.isfile(layer):  # `<first-commit>` in the personal layer: this repository's own
-        with open(layer, encoding="utf-8") as fh:
-            text = fh.read()
-        if "<first-commit>" in text:
-            first = subprocess.run(["git", "-C", root, "rev-list", "--max-parents=0", "HEAD"], check=True,
-                                   stdout=subprocess.PIPE).stdout.decode().split()[0]
+    if cmd.get("git") and os.path.isfile(layer):
+        # `<first-commit>` as a public_in's repository: the first commit this case made. `<each-first-commit>`:
+        # that item once for every first commit. Only there: the same text as a term, or anywhere else, is left
+        # as written.
+        try:
+            with open(layer, encoding="utf-8") as fh:
+                held = json.load(fh)
+        except ValueError:
+            held = None
+        swapped = False
+        for item in (held.get("terms") if isinstance(held, dict) and isinstance(held.get("terms"), list) else []):
+            rules = item.get("public_in") if isinstance(item, dict) and isinstance(item.get("public_in"), list) else []
+            for rule in list(rules):
+                if isinstance(rule, dict) and rule.get("repository") == "<first-commit>":
+                    rule["repository"] = first
+                    swapped = True
+                elif isinstance(rule, dict) and rule.get("repository") == "<each-first-commit>":
+                    # one item for each first commit the case's refs reach: a person who named every history
+                    every = subprocess.run(["git", "-C", root, "rev-list", "--max-parents=0", "--all"], check=True,
+                                           stdout=subprocess.PIPE).stdout.decode().split()
+                    at = rules.index(rule)
+                    rules[at:at + 1] = [dict(rule, repository=sha) for sha in sorted(every)]
+                    swapped = True
+        if swapped:
             with open(layer, "w", encoding="utf-8") as fh:
-                fh.write(text.replace("<first-commit>", first))
+                json.dump(held, fh, indent=1)
     write_files(root, cmd.get("untracked") or {})  # type: ignore[arg-type]
     cwd = os.path.join(root, str(cmd.get("cwd", "")))
     before = snapshot_tree(root)
+    asked = os.path.join(root, *str(cmd["root"]).split("/")) if cmd.get("root") else root  # `root`: a folder under it
     outs = []
     for extra in ([], ["--json"]):
         p = subprocess.run([sys.executable, HARNESS_BIN, "content"] + [str(a) for a in cmd["argv"]] + extra  # type: ignore[union-attr]
-                           + ["--root", root], cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                           + ["--root", asked], cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         outs.append((p.returncode, (p.stdout + p.stderr).decode("utf-8", "replace")))
     (code, text), (jcode, jtext) = outs
     lines = [s.replace(root, "<project>").replace(env["HARNESS_CONFIG_HOME"], "<personal>") for s in text.splitlines() if s.strip()]
@@ -1030,8 +1079,7 @@ def run_content(case_dir: str, tmp: str, expect: Dict[str, object]) -> Run:
         run.problems.append(f"--json exited {jcode}, text exited {code}")
     if snapshot_tree(root) != before:
         run.problems.append("changed files under the project; content never writes")
-    terms = case_terms(os.path.join(case_dir, "personal", "content.json"),
-                       os.path.join(case_dir, "project", ".harness", "content.json"))
+    terms = case_terms(layer, os.path.join(case_dir, "project", ".harness", "content.json"))  # the layer as it ran
     terms += [str(w) for w in cmd.get("never_printed") or []]  # type: ignore[union-attr]
     for n, term in enumerate(terms, 1):  # the rule the gate exists for: where a term is, never what it is
         for label, printed in (("text", text), ("--json", jtext)):

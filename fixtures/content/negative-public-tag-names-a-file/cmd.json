@@ -1,0 +1,35 @@
+{
+ "argv": [
+  "check",
+  "--history"
+ ],
+ "git": true,
+ "steps": [
+  {
+   "write": {
+    "loose.txt": "contact: zebrafish\n"
+   }
+  },
+  {
+   "git": [
+    "add",
+    "loose.txt"
+   ]
+  },
+  {
+   "git": [
+    "tag",
+    "direct",
+    ":loose.txt"
+   ]
+  },
+  {
+   "git": [
+    "rm",
+    "-q",
+    "-f",
+    "loose.txt"
+   ]
+  }
+ ]
+}

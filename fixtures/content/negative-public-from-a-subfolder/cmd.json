@@ -1,0 +1,7 @@
+{
+ "argv": [
+  "check"
+ ],
+ "git": true,
+ "root": "private"
+}
