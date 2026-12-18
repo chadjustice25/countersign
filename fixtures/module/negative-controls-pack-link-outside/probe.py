@@ -55,13 +55,21 @@ def entry(m: dict, path: str) -> dict:
 
 def write_archive(path: str, manifest: object, members: list) -> str:
     """An archive exactly as given: `manifest` is a dict, raw text, or None for no manifest at all."""
+    compressed = zipfile.ZIP_DEFLATED if CASE == "negative-controls-member-compressed" else zipfile.ZIP_STORED
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")  # a member written twice is one of the cases
-        with zipfile.ZipFile(path, "w") as zf:
+        with zipfile.ZipFile(path, "w", compressed) as zf:
             if manifest is not None:
                 zf.writestr("manifest.json", manifest if isinstance(manifest, str) else json.dumps(manifest))
             for name, data in members:
                 zf.writestr(name, data)
+    if CASE == "negative-controls-member-encrypted":  # the "encrypted" bit of the first member, in both its headers
+        with open(path, "rb") as fh:
+            data = bytearray(fh.read())
+        data[6] |= 1
+        data[data.index(b"PK\x01\x02") + 8] |= 1
+        with open(path, "wb") as fh:
+            fh.write(data)
     return path
 
 
@@ -76,6 +84,10 @@ def rename(m: dict, old: str, new: str) -> None:
 
 def a_file(path: str) -> dict:
     return {"path": path, "kind": "file", "sha256": sha(b"plain\n"), "size": 6, "exec": False}
+
+
+def a_link(path: str, target: str) -> dict:
+    return {"path": path, "kind": "link", "target": target}
 
 
 # Each returns the manifest to write (a dict, raw text, or None) after changing the members in place.
@@ -104,6 +116,18 @@ ARCHIVES = {
     "negative-controls-content-changed": lambda m, mem: (mem.remove(("blobs/" + sha(b"plain\n"), b"plain\n")),
                                                          mem.append(("blobs/" + sha(b"plain\n"), b"other\n")), m)[2],
     "negative-controls-size-wrong": lambda m, mem: (entry(m, "plain.txt").update(size=7), m)[1],
+    "negative-controls-size-true": lambda m, mem: (entry(m, "empty").update(size=False), m)[1],  # False counts as 0
+    "negative-controls-manifest-nested-deep": lambda m, mem: (mem.clear(), "[" * 100000 + "]" * 100000)[1],
+    "negative-controls-member-compressed": lambda m, mem: m,
+    "negative-controls-member-encrypted": lambda m, mem: m,
+    # Two names that a disk which ignores case, or the way a letter is composed, keeps as one.
+    "negative-controls-names-differ-in-case": lambda m, mem: (add(m, a_file("Plain.txt")), m)[1],
+    "negative-controls-folders-differ-in-case": lambda m, mem: (add(m, a_file("Deep/other.txt")), m)[1],
+    "negative-controls-names-differ-in-composition": lambda m, mem: (add(m, a_file("caf\u00e9.txt")), add(m, a_file("cafe\u0301.txt")), m)[2],
+    # On such a disk X/y is the link X/Y, so the second link would sit one folder higher than its path
+    # says, in deep/, and its text would lead out of the folder.
+    "negative-controls-link-under-other-spelling": lambda m, mem: (add(m, a_link("X/Y", "../deep")),
+                                                                   add(m, a_link("X/y/p", "../../outside")), m)[2],
     "negative-controls-link-absolute": lambda m, mem: (entry(m, "deep/gone").update(target="/etc/hosts"), m)[1],
     "negative-controls-link-above-the-top": lambda m, mem: (entry(m, "deep/er/up").update(target="../../../plain.txt"), m)[1],
     "negative-controls-link-up-after-a-name": lambda m, mem: (entry(m, "deep/gone").update(target="er/../er/file.txt"), m)[1],
@@ -124,6 +148,15 @@ def spoil_tree(tree: str) -> None:
             fh.write(b"plain\n")
     elif CASE == "negative-controls-pack-unreadable-folder":
         os.chmod(os.path.join(tree, "deep", "er"), 0)
+    elif CASE == "negative-controls-pack-names-differ-in-case":
+        # A disk that ignores case cannot hold the two, so the listing is given as a disk that tells
+        # them apart would give it: what is tested is that packing refuses what unpacking would.
+        scan = controls.scan
+
+        def listing(root: str) -> tuple:
+            entries, blobs, folders = scan(root)
+            return sorted(entries + [a_file("Plain.txt")], key=lambda e: e["path"]), blobs, folders
+        controls.scan = listing
     else:
         raise KeyError(CASE)
 
@@ -189,12 +222,36 @@ def of_this_copy(tmp: str) -> None:
                      f"survive packing and unpacking byte for byte{note}")
 
 
+def through_a_link(tmp: str) -> None:
+    """A folder on the way that is a link: nothing is made past it."""
+    top = os.path.realpath(os.path.join(tmp, "top"))
+    os.makedirs(os.path.join(top, "elsewhere"))
+    os.symlink("elsewhere", os.path.join(top, "a"))
+    try:
+        made = controls.plain_folder(top, ["a", "b"])
+    except controls.Refused as exc:
+        if os.listdir(os.path.join(top, "elsewhere")):
+            done(r.PASS, "refused, but only after something was made past the link")
+        done(r.FAIL, str(exc))
+    done(r.PASS, f"a folder was made through a link: {os.path.relpath(os.path.realpath(made), top)}")
+
+
 def main() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         if CASE == "positive-controls-of-this-copy":
             of_this_copy(tmp)
+        if CASE == "negative-controls-folder-through-a-link":
+            through_a_link(tmp)
         tree = make_tree(os.path.join(tmp, "tree"))
         good, copy = os.path.join(tmp, "good.zip"), os.path.join(tmp, "copy")
+        if CASE == "negative-controls-list-link-outside":
+            # The folder's own listing refuses it, before anything is packed: a comparison lists a folder too.
+            os.symlink("/etc/hosts", os.path.join(tree, "hosts"))
+            try:
+                controls.entries_of(tree)
+            except controls.Refused as exc:
+                done(r.FAIL, str(exc))
+            done(r.PASS, "the folder was listed")
         if CASE.startswith("negative-controls-pack-"):
             spoil_tree(tree)
             try:

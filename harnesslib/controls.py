@@ -15,7 +15,10 @@ gives the same bytes on any machine:
 
 An entry is `{"path", "kind": "file", "sha256", "size", "exec"}` or
 `{"path", "kind": "link", "target"}`. A path is relative, with `/` between its parts. Folders are
-not entries: git keeps no empty one, so a clone has none to carry.
+not entries: git keeps no empty one, so a clone has none to carry. No two paths, and no two of the
+folders above them, may differ only in letter case or in how a letter is composed: on some disks
+they would be one name, and the second would land on the first. Each member is stored as it is,
+neither compressed nor encrypted.
 
 The archive is part of the package and is trusted as much as the code beside it. The checks here
 are against a damaged or wrongly built archive, not a hostile one; anything they are unsure of
@@ -29,6 +32,7 @@ import json
 import os
 import stat
 import tempfile
+import unicodedata
 import zipfile
 from typing import BinaryIO, Dict, List, Set, Tuple, Union
 
@@ -80,6 +84,40 @@ def shown(path: object) -> str:
     return repr(path)[:80]
 
 
+def folded(name: str) -> str:
+    """A name as a disk that ignores letter case and the way a letter is composed would keep it."""
+    return unicodedata.normalize("NFC", unicodedata.normalize("NFD", name).casefold())
+
+
+def one_spelling(paths: List[str]) -> None:
+    """Refused when two names, of entries or of the folders above them, are one name on such a disk.
+
+    There the two would be one file or one folder, so the copy would not be the source; and a link
+    reached under its other spelling sits at another depth than its path says, where its text can
+    lead out of the folder.
+    """
+    spelt: Dict[str, str] = {}
+    for path in sorted(paths):
+        parts = path.split("/")
+        for n in range(1, len(parts) + 1):
+            written, key = "/".join(parts[:n]), "/".join(folded(part) for part in parts[:n])
+            if spelt.setdefault(key, written) != written:
+                raise Refused(f"{shown(spelt[key])} and {shown(written)} differ only in letter case or in how a "
+                              "letter is composed; on some disks they are one name")
+
+
+def plain_folder(top: str, parts: List[str]) -> str:
+    """Make the folder `parts` under `top` one name at a time, and return it. Refused if a name on the way is a link."""
+    here = top
+    for part in parts:
+        here = os.path.join(here, part)
+        if os.path.islink(here):
+            raise Refused(f"{shown('/'.join(parts))} would be reached through a link")
+        if not os.path.isdir(here):
+            os.mkdir(here)
+    return here
+
+
 def scan(root: str) -> Tuple[List[Entry], Dict[str, bytes], Set[str]]:
     """Every file and link under the folder as entries sorted by path, the contents by hash, and the folders."""
     if os.path.islink(root) or not os.path.isdir(root):
@@ -127,6 +165,7 @@ def build(root: str, out: str) -> Dict[str, object]:
     """Pack the folder into an archive at `out`, replacing what is there. Returns the manifest."""
     entries, blobs, _ = scan(root)
     manifest: Dict[str, object] = {"format": FORMAT, "entries": entries}
+    checked_entries(manifest)  # never write an archive that unpacking would refuse
     members = [(MANIFEST, json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode("ascii"))]
     members += [(f"blobs/{sha}", blobs[sha]) for sha in sorted(blobs)]
     fd, tmp = tempfile.mkstemp(prefix=".controls-", dir=os.path.dirname(os.path.abspath(out)))
@@ -184,6 +223,7 @@ def checked_entries(manifest: object) -> List[Entry]:
         for n in range(1, len(parts)):
             if "/".join(parts[:n]) in paths:  # a folder cannot be made where a file or a link is
                 raise Refused(f"{shown(path)} is below {shown('/'.join(parts[:n]))}, which is a file or a link")
+    one_spelling(sorted(paths))
     return manifest["entries"]
 
 
@@ -191,17 +231,19 @@ def unpack(archive: Union[str, BinaryIO], dest: str) -> Dict[str, object]:
     """Unpack into `dest`: a folder that is empty or not there yet. Returns the manifest."""
     try:
         zf = zipfile.ZipFile(archive)
-    except (zipfile.BadZipFile, OSError, ValueError) as exc:
+    except (zipfile.BadZipFile, OSError, ValueError, RuntimeError, EOFError) as exc:
         raise Refused(f"it is not a zip archive that can be read ({str(exc)[:80]})") from None
     with zf:
         names = zf.namelist()
         if len(set(names)) != len(names):
             raise Refused("a member is in it twice")
+        if any(info.compress_type != zipfile.ZIP_STORED or info.flag_bits & 0x1 for info in zf.infolist()):
+            raise Refused("a member is compressed or encrypted; the build stores each one as it is")
         if MANIFEST not in names:
             raise Refused(f"it has no {MANIFEST}")
         try:
             manifest = strictjson.loads(zf.read(MANIFEST).decode("utf-8"), object_pairs_hook=no_repeats)
-        except (ValueError, zipfile.BadZipFile) as exc:
+        except (ValueError, zipfile.BadZipFile, OSError, RuntimeError, EOFError) as exc:  # RuntimeError: nested too deep
             raise Refused(f"its manifest cannot be read as JSON ({str(exc)[:80]})") from None
         entries = checked_entries(manifest)
         wanted = {MANIFEST} | {f"blobs/{e['sha256']}" for e in entries if e["kind"] == "file"}
@@ -212,7 +254,7 @@ def unpack(archive: Union[str, BinaryIO], dest: str) -> Dict[str, object]:
         for name in sorted(wanted - {MANIFEST}):
             try:
                 data = zf.read(name)
-            except (zipfile.BadZipFile, OSError, ValueError) as exc:
+            except (zipfile.BadZipFile, OSError, ValueError, RuntimeError, EOFError) as exc:
                 raise Refused(f"the member {name[:24]} cannot be read ({str(exc)[:80]})") from None
             if hashlib.sha256(data).hexdigest() != name[len("blobs/"):]:
                 raise Refused(f"the content of the member {name[:24]} is not what its name says")
@@ -225,13 +267,14 @@ def unpack(archive: Union[str, BinaryIO], dest: str) -> Dict[str, object]:
     doing: object = "the folder itself"
     try:
         os.makedirs(dest, exist_ok=True)
+        top = os.path.realpath(dest)
         for kind in ("file", "link"):  # links last: nothing is ever written through one
             for entry in entries:
                 if entry["kind"] != kind:
                     continue
                 doing = entry["path"]
-                full = os.path.join(dest, *str(entry["path"]).split("/"))
-                os.makedirs(os.path.dirname(full), exist_ok=True)
+                parts = str(entry["path"]).split("/")
+                full = os.path.join(plain_folder(top, parts[:-1]), parts[-1])
                 if kind == "link":
                     os.symlink(str(entry["target"]), full)
                     continue

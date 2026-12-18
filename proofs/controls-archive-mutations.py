@@ -4,11 +4,12 @@
 Each mutation breaks one rule of harnesslib/controls.py in a copy of the repository and runs the
 `module` controls there. The proof passes when every mutation turns exactly the expected controls
 red, and the unmutated copy turns none red. A run counts only if it finished: the selftest's own
-result line is there, its exit code is pass or fail, and it ran the same controls as the unmutated
-copy. Control names are given without their `negative-controls-` or `positive-controls-` start.
+result line is there, its exit code is pass or fail, its count of controls run and wrong is the
+count of the lines it printed, and it ran the same controls as the unmutated copy. Control names are given without their `negative-controls-` or `positive-controls-` start.
 Run from the repository's root: python3 proofs/controls-archive-mutations.py
 """
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -30,7 +31,7 @@ MUTATIONS = {
         {N + "path-parent", N + "link-up-after-a-name"}),
     "an absolute path": (
         'return all(part not in ("", ".", "..") for part in path.split("/"))', 'return all(part not in (".", "..") for part in path.split("/"))',
-        {N + "path-absolute", N + "link-absolute", N + "pack-link-outside"}),
+        {N + "path-absolute", N + "link-absolute", N + "pack-link-outside", N + "list-link-outside"}),
     "paths are not checked when unpacking": (
         'if not isinstance(entry, dict) or not usable_path(entry.get("path")):', "if not isinstance(entry, dict):",
         {N + "path-absolute", N + "path-parent", N + "path-backslash", N + "path-drive-letter", N + "path-control-character"}),
@@ -44,7 +45,7 @@ MUTATIONS = {
         'if not link_stays_inside(path, entry["target"]):', "if False:",
         {N + "link-absolute", N + "link-above-the-top", N + "link-up-after-a-name"}),
     "links are not checked when packing": (
-        "if not link_stays_inside(path, target):", "if False:", {N + "pack-link-outside", N + "pack-link-above-the-top"}),
+        "if not link_stays_inside(path, target):", "if False:", {N + "list-link-outside"}),  # packing checks its manifest again
     # what is packed
     "what is not a file is left out": (
         '                raise Refused(f"{shown(path)} is not a file, a folder or a link")', "                pass",
@@ -116,6 +117,36 @@ MUTATIONS = {
     "a comparison does not see an empty folder": (
         'out += [f"folder only in the copy: {shown(p)}" for p in sorted(b_folders - a_folders)]', "out += []",
         {N + "compare-empty-folder"}),
+    # names that are one name on some disks (from the outside review's probes, 2026-12-18)
+    "two spellings of one name are let through": (
+        '    one_spelling(sorted(paths))\n    return manifest["entries"]', '    return manifest["entries"]',
+        {N + "names-differ-in-case", N + "folders-differ-in-case", N + "names-differ-in-composition",
+         N + "link-under-other-spelling", N + "pack-names-differ-in-case"}),
+    "letter case is not folded": (
+        'unicodedata.normalize("NFD", name).casefold()', 'unicodedata.normalize("NFD", name)',
+        {N + "names-differ-in-case", N + "folders-differ-in-case", N + "link-under-other-spelling", N + "pack-names-differ-in-case"}),
+    "the way a letter is composed is not folded": (
+        'return unicodedata.normalize("NFC", unicodedata.normalize("NFD", name).casefold())', "return name.casefold()",
+        {N + "names-differ-in-composition"}),
+    "only whole paths are compared, not the folders above": (
+        "for n in range(1, len(parts) + 1):\n            written, key", "for n in range(len(parts), len(parts) + 1):\n            written, key",
+        {N + "folders-differ-in-case", N + "link-under-other-spelling"}),
+    "a folder is made through a link": (
+        "        if os.path.islink(here):\n", "        if False:\n", {N + "folder-through-a-link"}),
+    "packing writes what unpacking would refuse": (
+        "    checked_entries(manifest)  # never write an archive that unpacking would refuse\n", "", {N + "pack-names-differ-in-case"}),
+    # members the build never makes
+    "a compressed or encrypted member is read": (
+        "if any(info.compress_type != zipfile.ZIP_STORED or info.flag_bits & 0x1 for info in zf.infolist()):", "if False:",
+        {N + "member-compressed", N + "member-encrypted"}),
+    "an encrypted member is not looked for": (
+        "info.compress_type != zipfile.ZIP_STORED or info.flag_bits & 0x1 for", "info.compress_type != zipfile.ZIP_STORED for",
+        {N + "member-encrypted"}),
+    "a manifest nested too deep ends in a traceback": (
+        "except (ValueError, zipfile.BadZipFile, OSError, RuntimeError, EOFError) as exc:  # RuntimeError: nested too deep",
+        "except (ValueError, zipfile.BadZipFile, OSError, EOFError) as exc:", {N + "manifest-nested-deep"}),
+    "true or false passes for a size": (
+        "if type(size) is not int or size < 0", "if not isinstance(size, int) or size < 0", {N + "size-true"}),
 }
 
 
@@ -141,7 +172,14 @@ def run(source: str) -> tuple:
         raise Unfinished(f"the selftest did not finish (exit {p.returncode}): {(said or lines or ['no output'])[-1][:160]}")
     name = lambda line: line.split()[1].rstrip(":").split("/")[1]  # noqa: E731
     red = {name(line) for line in lines if line.startswith("BAD ")}
-    return red, red | {name(line) for line in lines if line.startswith("ok ")}
+    ran = red | {name(line) for line in lines if line.startswith("ok ")}
+    # The selftest's own count is held against the lines read: it also fails for what is no control's
+    # doing (a group with no positive/ case), and that must not read as "nothing went red".
+    told = re.match(r"FAIL selftest: (\d+) of (\d+) control", next((line for line in said if line.startswith("FAIL selftest:")), "")) \
+        if p.returncode else re.match(r"PASS selftest: (\d+)() control", next(line for line in lines if line.startswith("PASS selftest:")))
+    if not told or not ran or (int(told.group(1)), int(told.group(2) or told.group(1))) != (len(red) if p.returncode else len(ran), len(ran)):
+        raise Unfinished(f"the selftest's count is not the controls it listed ({len(red)} red of {len(ran)}): {(said or lines)[-1][:160]}")
+    return red, ran
 
 
 def main() -> int:

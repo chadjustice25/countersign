@@ -1,0 +1,1 @@
+{"verdict": "FAIL", "reason_contains": "FAIL module: 'a/b' would be reached through a link"}
