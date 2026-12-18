@@ -1,6 +1,6 @@
 """`harness validate`: check JSON or JSONL files against a declarative rule set.
 
-A rule set is a JSON file in harness/rules/. Its "record" schema applies to every
+A rule set is a JSON file in harnesslib/rules/. Its "record" schema applies to every
 record (an element of a JSON array, or a line of a JSONL file); "unique" checks a
 field across every record in every file given, so one call over all of a run's
 lane files is also the claim registry. Contract: docs/harness/CONTRACTS.md §3, §5.
@@ -37,7 +37,7 @@ from harnesslib.result import ERROR, FAIL, PASS  # noqa: F401  (selftest reads t
 from harnesslib import strictjson
 from harnesslib import result as r
 
-RULES_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "rules")
+RULES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rules")
 
 # ASCII digits only, matched in full (`fullmatch`): `\d` takes other scripts' digits and `$` matches
 # before a final newline, and the scoreboard's parser reads neither (RV-2).
@@ -423,7 +423,7 @@ def main(argv: List[str]) -> int:
 
     ap = argparse.ArgumentParser(prog="harness validate", description=__doc__.splitlines()[0])
     ap.add_argument("files", nargs="+")
-    ap.add_argument("--rules", required=True, help="rule set name in harness/rules/, or a path to one")
+    ap.add_argument("--rules", required=True, help="rule set name in harnesslib/rules/, or a path to one")
     ap.add_argument("--root", help="git repo that repo-relative citations resolve in (default: the repo holding the first file)")
     ap.add_argument("--shared", action="store_true", default=None,
                     help="treat absolute paths as errors (default: .harness/project.json \"shared\")")

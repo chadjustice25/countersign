@@ -18,6 +18,11 @@ VERBS = {
 }
 
 
+def entry() -> None:
+    """The installed command (`harness`, from pyproject.toml); a checkout uses bin/harness."""
+    sys.exit(main(sys.argv[1:]))
+
+
 def main(argv: List[str]) -> int:
     if not argv or argv[0] in ("-h", "--help") or argv[0] not in VERBS:
         print("usage: harness <verb> [args]\nverbs: " + ", ".join(sorted(VERBS)), file=sys.stderr)

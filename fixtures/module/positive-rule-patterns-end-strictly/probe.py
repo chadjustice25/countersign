@@ -6,8 +6,9 @@ import re
 import sys
 
 from harnesslib import result as r
+from harnesslib import validate
 
-RULES = os.path.join(os.path.dirname(os.path.abspath(r.__file__)), os.pardir, "rules")
+RULES = validate.RULES_DIR
 problems = []
 seen = patterns = 0
 

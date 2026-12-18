@@ -25,7 +25,7 @@ Rules ported from muster's manifest lint (muster/muster/manifest.py, the author'
 D8): an alias or unset model is an error, not a default; a path owned by two tasks; a check
 that is missing or not absolute; a path both owned and forbidden; a task that owns nothing.
 
-Settings are the `lint` config name, three layers (harness/policy/lint.json; `harness config
+Settings are the `lint` config name, three layers (harnesslib/policy/lint.json; `harness config
 show lint`): mode (enforce, or advisory: findings print, nothing FAILs; B3's demotion, D59),
 tasks_dir, spec_file_pattern, required_sections (in order), brief_ends_at (pointer phrases are
 looked for in the sections before it), pointer_phrases, done_when_exempt (Done-when bullets that

@@ -51,7 +51,7 @@ Ten kinds of group, by name:
                      "output_contains" (text lines) and "json": [[path, value], ...].
   registry           `harness registry` with --root at a throwaway project holding project/'s
                      files (its .harness/registry.json, prompts, .claude/agents). The harness
-                     layer is base.json if present, else the real harness/policy/registry.json
+                     layer is base.json if present, else the real harnesslib/policy/registry.json
                      (so the shipped registry is itself a control); the personal layer is
                      local.json or absent. cmd.json: {"argv": [...]}
                      (default ["show"]), "base_missing": true (no harness layer),
@@ -78,7 +78,7 @@ Ten kinds of group, by name:
                      change a file.
   config             `harness config` with --root at a throwaway project holding project/'s
                      files; personal/ is the personal layer, policy/ overlays a copy of the
-                     real harness/policy/. cmd.json: {"argv": [...]} (default ["check"]).
+                     real harnesslib/policy/. cmd.json: {"argv": [...]} (default ["check"]).
                      expect.json may pin "output_contains" and "json": [[path, value], ...]
                      (in the --json output, run as well). A run must change no file.
                      Fixed: HARNESS_NOW (REGISTRY_NOW), as for lint: each loads the
@@ -145,7 +145,8 @@ from harnesslib import hook as h
 from harnesslib import result as r
 from harnesslib import validate as v
 
-HARNESS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PACKAGE_DIR = os.path.dirname(os.path.abspath(__file__))  # holds policy/ and rules/
+HARNESS_DIR = os.path.dirname(PACKAGE_DIR)  # the checkout: bin/ and fixtures/ are here, and only in a checkout
 FIXTURES_DIR = os.path.join(HARNESS_DIR, "fixtures")
 HARNESS_BIN = os.path.join(HARNESS_DIR, "bin", "harness")
 CHECKED_MODES = ("report", "enforce")
@@ -828,7 +829,7 @@ def run_config(case_dir: str, tmp: str, expect: Dict[str, object]) -> Run:
         shutil.copytree(os.path.join(case_dir, "personal"), env["HARNESS_CONFIG_HOME"], dirs_exist_ok=True, symlinks=True)
     if os.path.isdir(os.path.join(case_dir, "policy")):
         env["HARNESS_POLICY_DIR"] = os.path.join(tmp, "policy")
-        shutil.copytree(os.path.join(HARNESS_DIR, "policy"), env["HARNESS_POLICY_DIR"])
+        shutil.copytree(os.path.join(PACKAGE_DIR, "policy"), env["HARNESS_POLICY_DIR"])
         for name in os.listdir(os.path.join(case_dir, "policy")):  # a case's link replaces the shipped file
             if os.path.islink(os.path.join(case_dir, "policy", name)):
                 os.remove(os.path.join(env["HARNESS_POLICY_DIR"], name))
@@ -1051,7 +1052,7 @@ def run_lint(case_dir: str, tmp: str, expect: Dict[str, object]) -> Run:
         shutil.copytree(os.path.join(case_dir, "personal"), env["HARNESS_CONFIG_HOME"], dirs_exist_ok=True)
     if os.path.isdir(os.path.join(case_dir, "policy")):
         env["HARNESS_POLICY_DIR"] = os.path.join(tmp, "policy")
-        shutil.copytree(os.path.join(HARNESS_DIR, "policy"), env["HARNESS_POLICY_DIR"])
+        shutil.copytree(os.path.join(PACKAGE_DIR, "policy"), env["HARNESS_POLICY_DIR"])
         shutil.copytree(os.path.join(case_dir, "policy"), env["HARNESS_POLICY_DIR"], dirs_exist_ok=True)
     argv = [str(a).replace("@@PROJECT@@", root) for a in cmd["argv"]]  # type: ignore[union-attr]
     for sub in cmd.get("git") or []:  # type: ignore[union-attr]
@@ -1198,6 +1199,11 @@ def loopback_blocked() -> Optional[str]:
 
 def run_all(argv: List[str]) -> int:
     only = argv[0] if argv else None
+    if not os.path.isdir(FIXTURES_DIR) or not os.path.isfile(HARNESS_BIN):
+        # an installed copy carries the tool, not its controls: they are run from a checkout
+        print("ERROR selftest: the controls are not part of an installed copy; clone the repository and "
+              "run `bin/harness selftest` there", file=sys.stderr)
+        return r.ERROR
     groups = sorted(g for g in os.listdir(FIXTURES_DIR) if not g.startswith(".") and os.path.isdir(os.path.join(FIXTURES_DIR, g)))
     if only is not None and only not in groups:  # a group that is gone must not pass on no controls
         print(f"ERROR selftest: no group named '{only[:40]}'; known: {', '.join(groups)}"[:300], file=sys.stderr)

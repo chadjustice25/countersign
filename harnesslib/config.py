@@ -3,11 +3,11 @@
 A config name (`content`, `gate`, `lint`, `project`, `registry`; later `routing`, `lobes`) is looked up in three places
 and merged in order, later wins; objects merge by key, `null` removes a key, anything else
 (lists included) replaces:
-  harness   harness/policy/<name>.json (or HARNESS_POLICY_DIR): what ships with the harness
+  harness   harnesslib/policy/<name>.json (or HARNESS_POLICY_DIR): what ships with the harness
   project   <project root>/.harness/<name>.json, committed with the project
   personal  ~/.config/harness/<name>.json (or HARNESS_CONFIG_HOME), never committed: one
             person's machine, applied to every project on it
-A harness or project layer that is a link, or sits in a folder that is one (harness/policy/, the
+A harness or project layer that is a link, or sits in a folder that is one (harnesslib/policy/, the
 project's .harness/), is refused: ERROR for every command that loads the name (`layer-link`,
 D105). A commit shows a link's target, not the settings it points at. A personal layer may be a link.
 
@@ -47,7 +47,8 @@ from typing import Any, Dict, Iterator, List, Optional, Set, Tuple
 
 from harnesslib import result as r
 
-HARNESS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# The tool's own settings and rules sit inside the package, so that an installed copy finds them.
+HARNESS_DIR = os.path.dirname(os.path.abspath(__file__))
 POLICY_DIR = os.path.join(HARNESS_DIR, "policy")
 PERSONAL_DIR = os.path.join("~", ".config", "harness")
 NAMES = {"content": "harnesslib.content", "gate": "harnesslib.gate", "lint": "harnesslib.lint",
@@ -170,7 +171,7 @@ class KeyTwice(Exception):
 def layer_label(name: str, layer: str) -> str:
     """A name for a layer's file that holds no path of this machine."""
     if layer == "harness":
-        return f"harness/policy/{name}.json"
+        return f"harnesslib/policy/{name}.json"
     if layer == "project":
         return f".harness/{name}.json"
     return ("$HARNESS_CONFIG_HOME" if os.environ.get("HARNESS_CONFIG_HOME") else PERSONAL_DIR.replace(os.sep, "/")) + f"/{name}.json"
@@ -203,7 +204,7 @@ def layer_paths(name: str, root: str) -> List[Tuple[str, str]]:
 
 
 def committed_link(path: str) -> Optional[str]:
-    """The part of a committed layer's way that is a link, or None: its folder (harness/policy/,
+    """The part of a committed layer's way that is a link, or None: its folder (harnesslib/policy/,
     the project's .harness/), then the file. A dangling link counts: it is not an absent layer."""
     for part in (os.path.dirname(path), path):
         if os.path.islink(part):

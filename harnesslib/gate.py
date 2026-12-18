@@ -12,7 +12,7 @@ names it. Output (I11): each stream is read as it comes and only its last output
 are held; a cut stream gets a detail line saying how much was dropped. The result line is
 the last line printed, so it is always in what is kept.
 
-The `gate` config name (harness/policy/gate.json, then the project's .harness/gate.json, then
+The `gate` config name (harnesslib/policy/gate.json, then the project's .harness/gate.json, then
 the personal layer; `harness config show gate`): keys env.pass (a list of names) and
 output.max_bytes (at least 4096). A personal layer may only narrow them: drop names from
 env.pass, lower output.max_bytes (§16 rule 2, D63). Checks: bad-shape, unknown-key, bad-env,

@@ -2,7 +2,7 @@
 
 Adding a model or a provider is a data change, never a code change. Three layers, read by
 the shared loader (harnesslib/config.py; `harness config show registry` shows each value's layer):
-  harness   harness/policy/registry.json (or HARNESS_POLICY_DIR): enables no provider (D56)
+  harness   harnesslib/policy/registry.json (or HARNESS_POLICY_DIR): enables no provider (D56)
   project   <project root>/.harness/registry.json, committed with the project
   personal  ~/.config/harness/registry.json (or HARNESS_CONFIG_HOME), never committed:
             what this person's subscriptions and keys allow (enabled, plan, window resets,
@@ -61,7 +61,7 @@ from harnesslib import result as r
 from harnesslib.config import Finding, LoadError, merge  # noqa: F401  (LoadError, merge: for callers)
 from harnesslib.repo import find_root
 
-HARNESS_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+HARNESS_DIR = os.path.dirname(os.path.abspath(__file__))  # holds policy/
 DEFAULT_PROMPT = os.path.join(HARNESS_DIR, "policy", "lane-prompt.md")
 VERSION = 1
 NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
@@ -521,7 +521,7 @@ def render(reg: Dict[str, Any], name: str) -> str:
     mid = model_id(lane["model"], reg["models"][lane["model"]])
     desc = (f"Harness lane pinned to {mid} at {lane['effort']} effort (D41). Spawn only when the task's "
             "work order or `harness route` names this lane, and pass no model or effort on the spawn call; either "
-            f"would override this file. Used for: {lane.get('use_for') or 'see harness/policy/registry.json'}.")
+            f"would override this file. Used for: {lane.get('use_for') or 'see harnesslib/policy/registry.json'}.")
     lines = ["---", f"{MARKER} from the harness registry, lane {name}; edit the registry, not this file.",
              f"name: {AGENT_PREFIX}{name}", f"description: {yaml_value(desc)}",
              f"model: {mid}", f"effort: {lane['effort']}"]
