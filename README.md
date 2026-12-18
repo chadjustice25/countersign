@@ -49,7 +49,7 @@ What has been run, and what has not:
 | `bin/harness selftest`, macOS, Python 3.13 | 517 controls pass |
 | `bin/harness selftest`, macOS, Python 3.11 | 517 controls pass |
 | Install into a fresh Python 3.11 environment (`uv pip install .`) | the command runs and finds its packaged settings |
-| Linux | not run yet; CI runs it on every push |
+| `bin/harness selftest`, Linux (GitHub's runners), Python 3.11 and 3.13 | 517 controls pass, on every push |
 | Windows | not run; not supported yet |
 
 Known gaps: the contracts and design documents the code's comments point to are not published here yet; the settings check accepts a setting name it does not know; the launcher that starts a worker, judges it and records the review in one command is designed but not built.

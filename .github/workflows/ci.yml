@@ -62,4 +62,5 @@ jobs:
         run: |
           cd "$RUNNER_TEMP"
           harness config check
-          harness selftest; test $? -eq 3
+          code=0; harness selftest || code=$?   # the step's shell stops at the first failure
+          test "$code" -eq 3                    # ERROR: an installed copy does not carry the controls
