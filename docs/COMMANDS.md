@@ -1,6 +1,6 @@
 # Command reference
 
-Every command the tool has, the step of the build that added it, and its state. Ids such as `D43`, `B2` or `F01` refer to the decision log and build plan of the private lab repository where the tool was made; they are not published here yet. The same is true of `CONTRACTS.md` and `HARNESS_DESIGN.md`, which the text and the code's comments name. Python 3.11 or later, standard library only.
+Every command the tool has, the step of the build that added it, and its state. Ids such as `D43`, `B2` or `F01` refer to the decision log and build plan of the private lab repository where the tool was made; they are not published here. Nor is `HARNESS_DESIGN.md`, which the text and the code's comments name. The contracts are: [CONTRACTS.md](CONTRACTS.md). Python 3.11 or later, standard library only.
 
 ## Built
 
@@ -39,7 +39,7 @@ bin/harness lint                                               # every spec in d
 bin/harness lint docs/tasks/004-a.md docs/tasks/005-b.md --parallel   # before running two tasks at once
 ```
 
-Hooks are opt-in per project through `.harness/project.json` (defaults in `harnesslib/policy/project.json`; a personal `~/.config/harness/project.json` may change `notify` and raise a `mode`, nothing else); the settings entry is `"$CLAUDE_PROJECT_DIR"/bin/harness hook post-tool-use-validate` on `PostToolUse` with matcher `Write|Edit`. Modes `off`, `report`, `enforce`; the mapping is in `docs/harness/CONTRACTS.md` §2.5. FAIL and ERROR also go to the hook's `notify` channels: `file` (`.harness/notes/hooks.jsonl`), `mac` (banner), `push` (asks the model to push to the user's devices).
+Hooks are opt-in per project through `.harness/project.json` (defaults in `harnesslib/policy/project.json`; a personal `~/.config/harness/project.json` may change `notify` and raise a `mode`, nothing else); the settings entry is `"$CLAUDE_PROJECT_DIR"/bin/harness hook post-tool-use-validate` on `PostToolUse` with matcher `Write|Edit`. Modes `off`, `report`, `enforce`; the mapping is in `docs/CONTRACTS.md` §2.5. FAIL and ERROR also go to the hook's `notify` channels: `file` (`.harness/notes/hooks.jsonl`), `mac` (banner), `push` (asks the model to push to the user's devices).
 
 Exit codes: 0 PASS, 1 FAIL, 3 ERROR (D15). A gate wrapping a tool translates the tool's codes, or its spec states a `gate.exit_map` (D43; pytest and ruff maps in `CONTRACTS.md` §2.2). The last line printed is the result line, `PASS|FAIL|ERROR <gate-name>: <text>`; up to 40 detail lines precede it (`--max-findings 0` prints all).
 
@@ -53,8 +53,8 @@ Exit codes: 0 PASS, 1 FAIL, 3 ERROR (D15). A gate wrapping a tool translates the
 - `harnesslib/gate.py`: the gate runner, and owner of the `gate` config name: the environment allowlist and the output cap, and what a personal layer may change (only narrow them).
 - `harnesslib/strictjson.py`: JSON as the standard defines it, no NaN or Infinity (I03, RV); the settings layers, the log's records and the gate's JSON use it; the identity file and one flag in `project.json` are still read with the standard reader.
 - `harnesslib/log.py`: the evidence-log writer (`harness log`): common fields, identity file, session file, order and rule checks under a file lock.
-- `harnesslib/registry.py`: the registry (`harness registry`): checks, guard fields for personal layers (D63), subagent rendering. Contract: `docs/harness/CONTRACTS.md` §6.
-- `harnesslib/config.py`: the config loader (`harness config`): the three layers, the merge with each value's layer, the ownership rule, and leaving out a personal layer that breaks a rule. Contract: `docs/harness/CONTRACTS.md` §7.
+- `harnesslib/registry.py`: the registry (`harness registry`): checks, guard fields for personal layers (D63), subagent rendering. Contract: `docs/CONTRACTS.md` §6.
+- `harnesslib/config.py`: the config loader (`harness config`): the three layers, the merge with each value's layer, the ownership rule, and leaving out a personal layer that breaks a rule. Contract: `docs/CONTRACTS.md` §7.
 - `harnesslib/project.py`: owner of `project.json`: its checks and what a personal layer may change.
 - `harnesslib/content.py`: `harness content` and owner of the `content` config name (D96 (D8)): how a term matches, what is read, and the rule that a term is never printed.
 - `harnesslib/policy/`: the harness layer of each config name (`content.json`, `gate.json`, `registry.json`, `project.json`, `lint.json`); `policy/lane-prompt.md`: the default lane prompt.

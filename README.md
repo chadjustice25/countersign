@@ -20,7 +20,7 @@ Python 3.11 or later. The tool imports nothing outside the standard library. Bui
 | Content gate | `harness content check` | Looks for a person's private terms in the files a repository tracks and, when asked (`--history`), in everything git holds. The terms live only on their machine and are never printed. It finds only the terms it is given, skips what the project excludes, folds case for ASCII letters only, and has to be run before publishing to be of use. |
 | Selftest | `harness selftest` | 518 cases. Each has a verdict it must reach (pass on good input, fail on bad input, or "error" when it cannot judge) and, for all but twelve, text the reason must contain. |
 
-The full list, with options, is in [docs/COMMANDS.md](docs/COMMANDS.md).
+The full list, with options, is in [docs/COMMANDS.md](docs/COMMANDS.md). What a work order, a gate, a log record and a settings layer must look like is in [docs/CONTRACTS.md](docs/CONTRACTS.md).
 
 ## Try it
 
@@ -52,7 +52,7 @@ Version 0.1.0. This is the core of a tool built and used inside a private lab re
 | Install into a fresh Python 3.11 environment (`uv pip install .`) | the command runs and finds its packaged settings |
 | Windows | not run; not supported yet |
 
-Known gaps: the launcher described above; the contracts and design documents that the code's comments point to are not published here yet; a settings file may hold a key the tool does not know and is told nothing; an installed copy cannot run the selftest.
+Known gaps: the launcher described above; the design document and the decision log that the contract and the code's comments point to are not published here; a settings file may hold a key the tool does not know and is told nothing; an installed copy cannot run the selftest.
 
 ## How it was checked
 

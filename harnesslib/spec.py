@@ -1,4 +1,4 @@
-"""Read a task spec's `harness-spec` header block (docs/harness/CONTRACTS.md §1.1).
+"""Read a task spec's `harness-spec` header block (docs/CONTRACTS.md §1.1).
 
 Only what the gate runner needs is checked here; full spec lint is `harness lint` (B3).
 """

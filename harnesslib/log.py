@@ -1,4 +1,4 @@
-"""`harness log <kind>`: append one evidence-log record (docs/harness/CONTRACTS.md §3).
+"""`harness log <kind>`: append one evidence-log record (docs/CONTRACTS.md §3).
 
 Kinds:
   start     session_start: --model, --goal, --usage...; orchestrator and effort from the

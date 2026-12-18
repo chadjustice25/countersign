@@ -1,6 +1,6 @@
 """`harness selftest`: run every control fixture and require each verdict and exact reason.
 
-A gate that has only passed is not a gate. Layout (docs/harness/CONTRACTS.md §2.4):
+A gate that has only passed is not a gate. Layout (docs/CONTRACTS.md §2.4):
   harness/fixtures/<gate-name>/positive[-<slug>]/   must PASS
   harness/fixtures/<gate-name>/negative-<slug>/     must FAIL with expect.json's reason
   harness/fixtures/<gate-name>/error-<slug>/        must give ERROR (the gate could not judge)

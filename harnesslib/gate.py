@@ -1,4 +1,4 @@
-"""`harness gate <spec>`: run a task's gate and print its verdict (docs/harness/CONTRACTS.md §2).
+"""`harness gate <spec>`: run a task's gate and print its verdict (docs/CONTRACTS.md §2).
 
 The gate runs with the task's worktree as its working directory, stdin closed, the
 spec's timeout, and HARNESS_TASK_ID, HARNESS_SPEC, HARNESS_OWNED, HARNESS_EXPORT_DIR
