@@ -1,8 +1,11 @@
 {
  "verdict": "FAIL",
- "reason_contains": "private-term-history x1",
+ "reason_contains": "private-term x1, private-term-history x1",
  "output_contains": [
   ", and at 1 other path(s)):1: term 1 [private-term-history]",
-  "1 hit(s) of 1 term(s) public here"
+  "error README.md:1: term 1 [private-term]"
+ ],
+ "output_lacks": [
+  "public here"
  ]
 }

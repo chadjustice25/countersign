@@ -1,0 +1,16 @@
+{
+ "argv": [
+  "check",
+  "--history"
+ ],
+ "git": true,
+ "steps": [
+  {
+   "git": [
+    "tag",
+    "blob",
+    "HEAD:README.md"
+   ]
+  }
+ ]
+}

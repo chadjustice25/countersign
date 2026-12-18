@@ -1,0 +1,19 @@
+{
+ "argv": [
+  "check",
+  "--history"
+ ],
+ "git": true,
+ "tag_message": "release",
+ "steps": [
+  {
+   "craft": "tag",
+   "of": "v1",
+   "replace": [
+    "tagger fixture <",
+    "tagger zebrafish<"
+   ],
+   "ref": "refs/tags/crafted"
+  }
+ ]
+}

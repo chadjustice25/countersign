@@ -1,0 +1,26 @@
+{
+ "argv": [
+  "check",
+  "README.md",
+  "--history"
+ ],
+ "git": true,
+ "steps": [
+  {
+   "write": {
+    "private.txt": "Clone it from zebrafish.\n"
+   }
+  },
+  {
+   "git": [
+    "add",
+    "private.txt"
+   ]
+  },
+  {
+   "remove": [
+    "private.txt"
+   ]
+  }
+ ]
+}

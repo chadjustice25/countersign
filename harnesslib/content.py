@@ -21,13 +21,20 @@ escape. No message names this machine's path to a layer: a home folder may itsel
            repository's first commit, 40 lower-case hex digits>", "where": ["commit-identities",
            "README.md"]}]. `commit-identities` is the first author and committer line of a commit
            and the tagger line of a tag, when the line has an identity's form and nothing more.
-           Any other entry is a path pattern from the checkout's top (as fnmatch, matched in the
-           exact case; `*` crosses folders) for a file's content and its path. Items that name
-           one repository add up. A hit there is not a finding; the result line counts such hits
-           ("public here"). The rule is that anything unsure stays a finding:
+           An identity line is one in its own place (a commit's author and committer straight
+           after its tree and parents, a tag's tagger straight after its first three lines) with
+           a name, a space, <an address>, a time and a zone, and no control character.
+           Any other entry is a path pattern from the checkout's top for a file's content and
+           its path: matched in the exact case, `*` any run of characters (it crosses folders),
+           `?` any one; `[` is not taken, so a name that holds one is written with `?`. Items
+           that name one repository add up. A hit there is not a finding; the result line counts
+           such hits ("public here"). The rule is that anything unsure stays a finding:
              - a file as git stores it is public only if every path it was ever kept under is
-               named, so a copy elsewhere, or a private file renamed to a public name, is not;
-             - a folder's name is public only if every file under it is named;
+               named, so a copy elsewhere, or a private file renamed to a public name, is not.
+               Every path means in any commit of any branch or tag, whatever `--range` says,
+               and in what is staged; a file a tag names directly has no path, so it is not,
+               unless a commit holds the same file at a path that is named;
+             - a folder's name is public only if every file under it, by the same measure, is named;
              - no term is public anywhere unless the root is the top of a git checkout that is
                not shallow, and HEAD and every commit read descend from that one first commit
                and from no other (an unrelated history in the same repository is not it).
@@ -54,9 +61,12 @@ so is a binary one, every full path a commit held (a term of several folders is 
 later removed), every annotated tag, and the name of every ref. The default is every branch and
 tag, local and remote-tracking, and HEAD; `--range` narrows it to a commit or a range such as
 `A..B`, and `--range=--all` adds the other refs (notes, the stash). A range with no commit in it
-is an ERROR. A file still in the tree is then reported twice: as the file, and as
-history. Replaced objects and grafts are not followed, and a shallow clone is an ERROR: what is
-not here cannot be read.
+is an ERROR. A range gives the commits and the files it adds; each of its commits' folders is read
+whole all the same, so a path made of a folder kept from before the range is still found. A file
+still in the tree is then reported twice: as the file, and as history. A commit or tag that names
+an encoding for its text is read as its bytes and as that text; an encoding that cannot be read
+is an ERROR. Replaced objects and grafts are not followed, and a shallow clone is an ERROR, as is
+a clone that lacks an object it is asked for: what is not here cannot be read.
 
 Findings, each with an id a control can assert: private-term (file:line), private-term-path,
 private-term-history (a commit and which part of it, a stored file and line, a name in a folder,
@@ -71,6 +81,7 @@ a submodule, a shallow clone, git failed).
 """
 from __future__ import annotations
 
+import codecs
 import fnmatch
 import functools
 import json
@@ -105,7 +116,8 @@ GIT_ENV = {"GIT_NO_REPLACE_OBJECTS": "1", "GIT_GRAFT_FILE": os.devnull, "GIT_LIT
 # Taken out of what git inherits: each would point git at another repository, index or set of refs than
 # the one at the root, or change how a path given is read. A hook and `git rebase -x` set some of them.
 GIT_DROPPED = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
-               "GIT_COMMON_DIR", "GIT_NAMESPACE", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS")
+               "GIT_COMMON_DIR", "GIT_NAMESPACE", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS",
+               "GIT_SHALLOW_FILE")  # the last: it would say where a clone's edge is written, and so hide one
 EMPTY_BLOB = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"  # `git add -N` names it without always storing it
 DEFAULT_RANGE = ("--branches", "--tags", "--remotes", "HEAD")
 REF_SETS = ("--all", "--branches", "--tags", "--remotes")
@@ -142,7 +154,10 @@ def usable_place(where: str) -> bool:
         where.encode("utf-8")
     except UnicodeEncodeError:
         return False
-    return (where == where.strip() and not any(ord(c) < 32 or ord(c) == 127 for c in where)
+    # No `[`: fnmatch would read a set of characters there, and a set can stand for `/` or `.`, or for nothing,
+    # so what the parts below say about the pattern would not be what it matches.
+    return (where == where.strip() and "[" not in where
+            and not any(ord(c) < 32 or 127 <= ord(c) < 160 for c in where)
             and all(part not in ("", ".", "..") for part in where.split("/")))
 
 
@@ -162,7 +177,8 @@ def term_problem(item: Any) -> Optional[str]:
                 for p in public):
             return ('has a public_in that is not a list of {"repository": "<its first commit, 40 lower-case hex '
                     'digits>", "where": ["commit-identities" or a path pattern from the top, ...]}; a pattern has '
-                    'no `/` at an end, no empty, `.` or `..` part, no space at an end and no control character')
+                    'no `/` at an end, no empty, `.` or `..` part, no space at an end, no control character and no '
+                    '`[` (write `?` for a character a pattern cannot hold)')
         if any(not isinstance(item.get(k, False), bool) for k in ("word", "case_sensitive")):
             return "word and case_sensitive must be true or false"
         text = item.get("term")
@@ -256,6 +272,7 @@ class Hit:
         # What a term's public_in can name: ("identity", -) for an author, committer or tagger line, or
         # ("files", every path from the root that this was found under). None: nowhere it can name.
         self.place = place
+        self.stored: Optional[str] = None  # a hit in a tracked file as staged: the object git stores it as
 
     def text(self) -> str:
         at = f"{self.where}:{self.line}" if self.line is not None else self.where
@@ -275,9 +292,12 @@ def masked(text: str, terms: List[Term]) -> str:
     """text with every term in it covered by `<term N>`: a path may be printed, a term never.
 
     Every match is found in the text as written, then stretches that touch or overlap are covered
-    as one, under the lowest number among them: nothing of a longer term shows beside a shorter one."""
+    as one, under the lowest number among them: nothing of a longer term shows beside a shorter one.
+    A term that ends in `/` is covered too where the text stops just short of that `/`: a folder's
+    path is printed without one, and all but the last character of a term would be the term."""
     data = text.encode("utf-8", "surrogateescape")
-    spans = sorted((m.start(1), m.end(1), t.number) for t in terms for m in t.every.finditer(data))
+    reach = data if data.endswith(b"/") else data + b"/"
+    spans = sorted((m.start(1), min(m.end(1), len(data)), t.number) for t in terms for m in t.every.finditer(reach))
     out, at, i = [], 0, 0
     while i < len(spans):
         start, end, number = spans[i]
@@ -425,9 +445,11 @@ def check_tree(root: str, paths: List[str], terms: List[Term], exclude: List[str
                     hits.append(Hit("private-term-path", masked(rel, terms), number, place=("files", frozenset([rel]))))
         return not seen[rel]
 
-    def lines(data: bytes, where: str, rel: str) -> None:
+    def lines(data: bytes, where: str, rel: str, stored: Optional[str] = None) -> None:
         for line, number in scan(data, terms):
-            hits.append(Hit("private-term", where, number, line, place=("files", frozenset([rel]))))
+            hit = Hit("private-term", where, number, line, place=("files", frozenset([rel])))
+            hit.stored = stored  # with --history, every other path that object was kept under counts too
+            hits.append(hit)
 
     entries = staged_files(root, cwd_paths, terms)
     if entries is None:
@@ -452,12 +474,12 @@ def check_tree(root: str, paths: List[str], terms: List[Term], exclude: List[str
                 shown = masked(rel, terms)
                 disk = on_disk(root, rel, shown)
                 if disk == data or (disk is not None and disk.replace(b"\r\n", b"\n") == data):
-                    lines(disk, shown, rel)  # the same but for line ends (git on Windows): one report, not two
+                    lines(disk, shown, rel, sha)  # the same but for line ends (git on Windows): one report, not two
                 elif disk is None:
-                    lines(data, f"{shown} (staged, not on disk)", rel)
+                    lines(data, f"{shown} (staged, not on disk)", rel, sha)
                 else:
                     lines(disk, shown, rel)
-                    lines(data, f"{shown} (staged)", rel)
+                    lines(data, f"{shown} (staged)", rel, sha)
     read = sum(1 for excluded in seen.values() if not excluded)
     skipped = len(seen) - read
     if not read:
@@ -504,79 +526,148 @@ def objects(root: str, shas: List[str]) -> Iterator[Tuple[str, bytes, bytes]]:
                 raise ContentError("git cat-file failed after the last object, so what it gave is not trusted")
 
 
-IDENTITY_LINE = re.compile(rb"(author|committer|tagger) [^<>\n]*<[^<>\n]*> [0-9]+ [+-][0-9]{4}\Z")
+# A name, a space, <an address>, a time and a zone, and no control character: `name<address>` is not one.
+IDENTITY_LINE = re.compile(rb"(author|committer|tagger) [^<>\x00-\x1f\x7f]+ <[^<>\x00-\x1f\x7f]*> [0-9]+ [+-][0-9]{4}\Z")
 NAMES_AN_OBJECT = re.compile(rb"(tree|parent|object) [0-9a-f]{40}\Z")
+TAG_TYPE = re.compile(rb"type (commit|tree|blob|tag)\Z")
 
 
 def commit_parts(data: bytes) -> Iterator[Tuple[str, bytes]]:
     """A commit object as (part, bytes): its tree's name, author, committer, any other header line, then the message.
 
-    `author` and `committer` are given only to the first such line, and only when it has an identity's form
-    (name, <address>, time, zone). A second one, or one with more on it, is a `header` like any other: git can
-    read such an object, and what it holds is not an identity (a term's public_in asks which lines are)."""
+    A commit starts with its tree, its parents, its author and its committer, in that order, and a line is
+    taken for what it says it is only in that place. A `parent` line anywhere else is a `header`, and is read:
+    git follows no object from it. `author` and `committer` are given only to the line in its own place, when
+    it has an identity's form; if the author's line does not, the committer's is not taken either. git can read
+    an object written otherwise, and what it holds is not an identity (a term's public_in asks which lines are)."""
     head, _, message = data.partition(b"\n\n")
-    seen: Set[str] = set()
-    for line in head.split(b"\n"):
-        key = line.split(b" ", 1)[0].decode("ascii", "replace")
-        if key == "tree" and "tree" not in seen and NAMES_AN_OBJECT.match(line):
-            yield "tree", line[5:]
-        elif key == "parent" and NAMES_AN_OBJECT.match(line):
-            pass  # holds only an object name
-        else:
-            first = key in ("author", "committer") and key not in seen and IDENTITY_LINE.match(line)
-            yield (key if first else "header"), line
-        seen.add(key)
+    lines = head.split(b"\n")
+    at = 0
+    if lines[0].startswith(b"tree ") and NAMES_AN_OBJECT.match(lines[0]):
+        yield "tree", lines[0][5:]
+        at = 1
+        while at < len(lines) and lines[at].startswith(b"parent ") and NAMES_AN_OBJECT.match(lines[at]):
+            at += 1  # holds only an object name
+        for key in ("author", "committer"):
+            if not (at < len(lines) and lines[at].startswith(key.encode() + b" ") and IDENTITY_LINE.match(lines[at])):
+                break
+            yield key, lines[at]
+            at += 1
+    for line in lines[at:]:
+        yield "header", line
     yield "message", message
 
 
 def tag_parts(data: bytes) -> Iterator[Tuple[str, bytes]]:
-    """A tag object as (part, bytes): `tagger` for its first tagger line when that has an identity's form, `rest`
-    for every other line and the message."""
+    """A tag object as (part, bytes): `tagger` for the tagger line in its own place (the fourth line, after the
+    object, its type and the tag's name) when it has an identity's form, `rest` for every other line and the message."""
     head, _, message = data.partition(b"\n\n")
-    seen = False
-    rest: List[bytes] = []
-    for line in head.split(b"\n"):
-        if line.startswith(b"tagger ") and not seen and IDENTITY_LINE.match(line):
-            yield "tagger", line
-        else:
-            rest.append(line)
-        seen = seen or line.startswith(b"tagger ")
-    yield "rest", b"\n".join(rest) + b"\n\n" + message
+    lines = head.split(b"\n")
+    if (len(lines) > 3 and lines[0].startswith(b"object ") and NAMES_AN_OBJECT.match(lines[0]) and TAG_TYPE.match(lines[1])
+            and lines[2].startswith(b"tag ") and lines[3].startswith(b"tagger ") and IDENTITY_LINE.match(lines[3])):
+        yield "tagger", lines.pop(3)
+    yield "rest", b"\n".join(lines) + b"\n\n" + message
+
+
+def other_encodings(data: bytes, what: str, terms: List["Term"]) -> List[str]:
+    """The encodings, apart from UTF-8, that a commit or tag names for its text in an `encoding` header.
+
+    A term is listed as UTF-8, so a letter the other encoding writes with other bytes would not be found
+    in the bytes as stored. One that cannot be read as text here is an ERROR, never a guess."""
+    found: List[str] = []
+    for line in data.partition(b"\n\n")[0].split(b"\n"):
+        if line.startswith(b"encoding "):
+            name = line[9:].decode("utf-8", "surrogateescape")
+            try:
+                if codecs.lookup(name).name != "utf-8":
+                    b"".decode(name)  # a codec that is not for text, or that reads nothing, says so here
+                    found.append(name)
+            except (LookupError, ValueError, TypeError):
+                raise ContentError(f"{what} names an encoding for its text that cannot be read here "
+                                   f"({masked(name, terms)}), so a term in it could be missed [encoding]")
+    return found
+
+
+def found_in(text: bytes, terms: List["Term"], encodings: List[str]) -> List[int]:
+    """The number of each term in text: in its bytes as stored, and in what each encoding named makes of them."""
+    numbers = {n for _, n in scan(text, terms)}
+    for name in encodings:
+        numbers |= {n for _, n in scan(text.decode(name, "replace").encode("utf-8", "replace"), terms)}
+    return sorted(numbers)
 
 
 def tree_entries(data: bytes) -> Iterator[Tuple[bytes, str, bool]]:
-    """(name, object name, whether it is a folder) for each entry of a tree object: `<mode> <name>\\0<object name, raw>`."""
+    """(name, object name, whether it is a folder) for each entry of a tree object: `<mode> <name>\\0<object name, raw>`.
+    The mode is read as git reads it, as a number: `040000` names a folder as `40000` does."""
     width = 20  # a SHA-1 object name; check_history refuses a repository with another object format
     at = 0
     try:
         while at < len(data):
             end = data.index(b"\0", at)
             space = data.index(b" ", at, end)
-            child = data[end + 1:end + 1 + width]
-            if len(child) != width:
+            mode, child = data[at:space], data[end + 1:end + 1 + width]
+            if len(child) != width or not mode or mode.strip(b"01234567"):
                 raise ValueError
-            yield data[space + 1:end], child.hex(), data[at:space] == b"40000"
+            yield data[space + 1:end], child.hex(), stat.S_ISDIR(int(mode, 8))
             at = end + 1 + width
     except ValueError:
         raise ContentError("a folder's list of names, as git stores it, could not be read")
 
 
-def history_paths(roots: List[str],
-                  trees: Dict[str, List[Tuple[bytes, str, bool]]]) -> Iterator[Tuple[bytes, bytes, str, str]]:
+Trees = Dict[str, List[Tuple[bytes, str, bool]]]
+
+
+def read_folders(root: str, trees: Trees, start: List[str]) -> None:
+    """Read into `trees` every folder at or under the ones named that is not there yet.
+
+    A range lists only the folders it adds: one kept as it was from before the range is not among its
+    objects, and still gives the range's commits their paths. A folder that is not here is an ERROR."""
+    done: Set[str] = set()
+    pending = list(dict.fromkeys(start))
+    while pending:
+        absent = sorted(sha for sha in pending if sha not in trees)
+        for sha, kind, data in objects(root, absent) if absent else ():
+            if kind != b"tree":
+                raise ContentError("git names as a folder an object that is not one")
+            trees[sha] = list(tree_entries(data))
+        done.update(pending)
+        pending = list(dict.fromkeys(child for sha in pending for _, child, folder in trees[sha]
+                                     if folder and child not in done))
+
+
+def history_paths(roots: List[str], trees: Trees,
+                  seen: Optional[Set[Tuple[str, bytes]]] = None) -> Iterator[Tuple[bytes, bytes, str, str]]:
     """(the path of the folder above with its `/`, the full path, the tree that names it, the object it names)
-    for every path any commit read held: a folder's path ends in `/`. Each folder is walked once per place it stood."""
-    seen: Set[Tuple[str, bytes]] = set()
+    for every path under the folders given: a folder's path ends in `/`. Each folder is walked once per place
+    it stood, and not again where `seen` says an earlier walk stood there."""
+    seen = set() if seen is None else seen
     stack = [(sha, b"") for sha in reversed(roots)]
     while stack:
         sha, above = stack.pop()
         if (sha, above) in seen:
             continue
         seen.add((sha, above))
-        for name, child, folder in trees.get(sha, ()):  # a folder the range does not hold is not walked
+        if sha not in trees:
+            raise ContentError("a folder a commit names was not read, so its paths are not known")
+        for name, child, folder in trees[sha]:
             full = above + name + (b"/" if folder else b"")
             yield above, full, sha, child
             if folder:
                 stack.append((child, full))
+
+
+def files_under(top: str, trees: Trees) -> Set[str]:
+    """The object name of every file at or below a folder."""
+    found: Set[str] = set()
+    done: Set[str] = set()
+    stack = [top]
+    while stack:
+        sha = stack.pop()
+        if sha not in done:
+            done.add(sha)
+            for _, child, folder in trees[sha]:
+                (stack.append if folder else found.add)(child)
+    return found
 
 
 def first_commits(root: str, commits: List[str]) -> Optional[Set[str]]:
@@ -637,8 +728,11 @@ def range_args(rev_range: Optional[str], terms: List[Term]) -> List[str]:
     return [rev_range]
 
 
-def check_history(root: str, rev_range: Optional[str], terms: List[Term]) -> Tuple[List[Hit], List[str]]:
-    """Hits in everything git holds for rev_range, and the commits that is.
+def check_history(root: str, rev_range: Optional[str],
+                  terms: List[Term]) -> Tuple[List[Hit], List[str], Optional[Dict[str, Set[str]]]]:
+    """Hits in everything git holds for rev_range, the commits that is, and (for a term's public_in) every
+    path each stored file was kept under, in any commit of any branch or tag and in what is staged; None
+    for that when no term asks or it could not all be read, and then nothing is public.
 
     Every object git would send for the range is read once: each commit (author, committer, other
     headers, message), each file as stored (so one that was later removed, and a binary one, are
@@ -669,17 +763,18 @@ def check_history(root: str, rev_range: Optional[str], terms: List[Term]) -> Tup
             hits.append(Hit("private-term-history", f"ref {masked(name.decode('utf-8', 'surrogateescape'), terms)}", number))
     commits: List[str] = []
     roots: List[str] = []
-    trees: Dict[str, List[Tuple[bytes, str, bool]]] = {}
+    trees: Trees = {}
     for sha, kind, data in objects(root, list(paths)):
         short = sha[:10]
         if kind == b"commit":
             commits.append(sha)
+            also = other_encodings(data, f"commit {short}", terms)
             for part, text in commit_parts(data):
                 if part == "tree":
-                    roots.append(text.decode("ascii", "replace").strip())
+                    roots.append(text.decode("ascii"))
                     continue
                 who = ("identity", frozenset()) if part in ("author", "committer") else None
-                for number in sorted({n for _, n in scan(text, terms)}):
+                for number in found_in(text, terms, also):
                     hits.append(Hit("private-term-history", f"commit {short} {part}", number, place=who))
         elif kind == b"blob":
             where = f"history {masked(paths[sha], terms)} (blob {short})"
@@ -688,8 +783,9 @@ def check_history(root: str, rev_range: Optional[str], terms: List[Term]) -> Tup
         elif kind == b"tree":
             trees[sha] = list(tree_entries(data))
         elif kind == b"tag":
+            also = other_encodings(data, f"tag {short}", terms)
             for part, text in tag_parts(data):
-                for number in sorted({n for _, n in scan(text, terms)}):
+                for number in found_in(text, terms, also):
                     if part == "tagger":
                         hits.append(Hit("private-term-history", f"tag {short} tagger", number, place=("identity", frozenset())))
                     else:
@@ -697,47 +793,87 @@ def check_history(root: str, rev_range: Optional[str], terms: List[Term]) -> Tup
     if not commits:
         raise ContentError("the range holds no commit, so no history was read (a range written backwards, an empty "
                            "one, or a set of refs with nothing in it) [nothing-read]")
+    listed = sorted(trees)  # the folders the range itself holds
+    read_folders(root, trees, roots + listed)  # and those its commits kept from before it
     # Every full path a commit held, so a term of several folders is found in a path that was later removed.
     # A term already in the folder above was reported there, once, and is not repeated for all it holds.
-    files: Set[bytes] = set()  # every file's full path, in any commit read
+    files: Set[bytes] = set()  # every file's full path
     stored: Dict[str, Set[str]] = {}  # a stored file -> every full path it was kept under
+    here: Dict[str, str] = {}  # a stored file -> the first of its paths in the commits read, to report it by
     named: List[Tuple[Hit, bytes]] = []
-    walked: Set[str] = set()
+    seen: Set[Tuple[str, bytes]] = set()
 
     def names(above: bytes, full: bytes, tree: str, note: str) -> List[Hit]:
         found = [t.number for t in terms if t.pattern.search(full) and not t.pattern.search(above)]
         shown = masked(full.rstrip(b"/").decode("utf-8", "surrogateescape"), terms) if found else ""
         return [Hit("private-term-history", f"history path {shown} (tree {tree[:10]}{note})", number) for number in found]
-    for above, full, tree, child in history_paths(roots, trees):
-        walked.add(tree)
+
+    def kept(full: bytes, child: str) -> str:
+        path = full.decode("utf-8", "surrogateescape")
+        files.add(full)
+        stored.setdefault(child, set()).add(path)
+        return path
+    for above, full, tree, child in history_paths(roots, trees, seen):
         if not full.endswith(b"/"):
-            files.add(full)
-            stored.setdefault(child, set()).add(full.decode("utf-8", "surrogateescape"))
+            path = kept(full, child)
+            here[child] = min(path, here.get(child, path))
         for hit in names(above, full, tree, ""):
             hits.append(hit)
             named.append((hit, full))
-    # A folder that no commit read holds, only a tag: its names are read too. A tag gives a folder no path from
-    # the top, so where its files stand is not known, and nothing in it can be public.
+    # A folder that no commit read holds, only a tag: its names are read too.
+    walked = {sha for sha, _ in seen}
     inside = {child for entries in trees.values() for _, child, folder in entries if folder}
-    loose = sorted(sha for sha in trees if sha not in walked and sha not in inside)
+    loose = [sha for sha in listed if sha not in walked and sha not in inside]
     for above, full, tree, child in history_paths(loose, trees):
-        if not full.endswith(b"/"):
-            stored.setdefault(child, set()).add(NOWHERE)
         hits.extend(names(above, full, tree, ", held by a tag"))
-    # What a term's public_in is asked about is every path, not the first one git lists: a stored file by all the
-    # names it was kept under (none, for one a tag points at directly), a folder by all the files in it.
+    # What a term's public_in is asked about is every path, not the ones this range shows: a stored file by all
+    # the names it was kept under in any commit of any branch or tag, and in what is staged; a folder by all the
+    # files in it, by the same measure. None of it is read for a finding: only to keep one a finding.
+    whole = any(t.public for t in terms)
+    if whole and rev_range is not None:
+        code, out = git(root, "rev-list", "--format=%T", *DEFAULT_RANGE, "--")
+        others = [line.decode() for line in out.split(b"\n") if re.fullmatch(rb"[0-9a-f]{40}", line)]
+        whole = code == 0 and bool(others)
+        if whole:
+            read_folders(root, trees, others)
+            for above, full, tree, child in history_paths(others, trees, seen):
+                if not full.endswith(b"/"):
+                    kept(full, child)
+    if whole:
+        code, out = git(root, "ls-files", "-s", "-z")
+        whole = code == 0
+        for entry in out.split(b"\0") if whole else ():
+            head, tab, name = entry.partition(b"\t")
+            if tab and len(head.split()) == 3:
+                kept(name, head.split()[1].decode("ascii", "replace"))
+    # A tag gives a folder no path from the top: where its files stand is not known, so nothing in a folder
+    # that no commit holds anywhere can be public.
+    everywhere = {sha for sha, _ in seen}
+    for top in loose:
+        if top not in everywhere:
+            for child in files_under(top, trees):
+                stored.setdefault(child, set()).add(NOWHERE)
+    under: Dict[bytes, Any] = {}
     for hit, full in named:
-        under = [f for f in files if f.startswith(full)] if full.endswith(b"/") else [full]
-        hit.place = ("files", frozenset(f.decode("utf-8", "surrogateescape") for f in under))
+        if full not in under:  # once a path, not once a hit
+            below = [f for f in files if f.startswith(full)] if full.endswith(b"/") else [full]
+            under[full] = frozenset(f.decode("utf-8", "surrogateescape") for f in below)
+        hit.place = ("files", under[full])
+    places: Dict[str, Tuple[Optional[str], Any]] = {}
     for hit in hits:
         if hit.place and hit.place[0] == "blob":
             sha = hit.place[1]
-            kept = sorted(stored.get(sha, ()))
-            if any(kept):  # the names as the folders hold them: git's own list cuts a name at a line break
-                more = f", and at {len(kept) - 1} other path(s)" if len(kept) > 1 else ""
-                hit.where = f"history {masked([k for k in kept if k][0], terms)} (blob {sha[:10]}{more})"
-            hit.place = ("files", frozenset(kept))
-    return hits, commits
+            if sha not in places:  # once a stored file, not once a line of it
+                at = stored.get(sha, set())
+                label = None
+                if sha in here:  # the name as a folder holds it: git's own list cuts a name at a line break
+                    more = f", and at {len(at - {NOWHERE}) - 1} other path(s)" if len(at - {NOWHERE}) > 1 else ""
+                    label = f"history {masked(here[sha], terms)} (blob {sha[:10]}{more})"
+                places[sha] = (label, frozenset(at))
+            if places[sha][0]:
+                hit.where = places[sha][0]
+            hit.place = ("files", places[sha][1])
+    return hits, commits, (stored if whole else None)
 
 
 def main(argv: List[str]) -> int:
@@ -801,21 +937,28 @@ def main(argv: List[str]) -> int:
     try:
         hits, read, skipped = check_tree(root, args.paths, terms, list(loaded.effective.get("exclude") or []))
         commits: List[str] = []
+        kept_under: Optional[Dict[str, Set[str]]] = None
         if args.history:
-            more, commits = check_history(root, args.rev_range, terms)
+            more, commits, kept_under = check_history(root, args.rev_range, terms)
+            for h in hits if kept_under is not None else ():
+                if h.stored and h.place:  # a file as it is now, by every path it was stored under
+                    h.place = ("files", h.place[1] | frozenset(kept_under.get(h.stored, ())))
             hits += more
         elif args.rev_range is not None:
             raise ContentError("--range says what --history reads, and --history was not given [bad-arguments]")
     except ContentError as exc:
         return done(r.ERROR, str(exc), [], {})
     let_through: List[Hit] = []
-    if hits and any(t.public for t in terms):
+    if hits and any(t.public for t in terms) and (kept_under is not None or not args.history):
         repository = public_repository(root, commits)
         if repository is not None:
             by_number = {t.number: t for t in terms}
             kept: List[Hit] = []
+            said: Dict[Tuple[int, Any], bool] = {}  # once a term and place, not once a hit
             for h in hits:
-                (let_through if public_here(h, by_number[h.term], repository) else kept).append(h)
+                if (h.term, h.place) not in said:
+                    said[(h.term, h.place)] = public_here(h, by_number[h.term], repository)
+                (let_through if said[(h.term, h.place)] else kept).append(h)
             hits = kept
     scope = f"{read} file(s)" + (f", {skipped} excluded" if skipped else "") + \
         (f", {len(commits)} commit(s)" if args.history else "") + \

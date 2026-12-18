@@ -1,0 +1,21 @@
+{
+ "argv": [
+  "check",
+  "--history"
+ ],
+ "git": true,
+ "steps": [
+  {
+   "craft_tree": {
+    "entries": [
+     [
+      "040000",
+      "private",
+      "HEAD:ok"
+     ]
+    ],
+    "ref": "refs/heads/padded"
+   }
+  }
+ ]
+}

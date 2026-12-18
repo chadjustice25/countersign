@@ -13,6 +13,10 @@ import math
 from typing import Any
 
 
+class TooLarge(ValueError):
+    """A number written out that no float can hold. Its message repeats the number as written."""
+
+
 def _no_constant(name: str) -> Any:
     raise ValueError(f"{name} is not a JSON number")
 
@@ -20,7 +24,7 @@ def _no_constant(name: str) -> Any:
 def _finite(text: str) -> float:
     value = float(text)
     if not math.isfinite(value):
-        raise ValueError(f"{text} is too large to be a finite number")
+        raise TooLarge(f"{text} is too large to be a finite number")
     return value
 
 

@@ -1,0 +1,15 @@
+{
+ "argv": [
+  "check"
+ ],
+ "git": true,
+ "steps": [
+  {
+   "git": [
+    "config",
+    "core.bare",
+    "true"
+   ]
+  }
+ ]
+}

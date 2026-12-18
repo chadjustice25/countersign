@@ -1,0 +1,10 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "private-term x1, private-term-history x1",
+ "output_contains": [
+  ", and at 1 other path(s)):1: term 1 [private-term-history]"
+ ],
+ "output_lacks": [
+  "public here"
+ ]
+}

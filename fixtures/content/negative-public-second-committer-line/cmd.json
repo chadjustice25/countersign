@@ -1,0 +1,23 @@
+{
+ "argv": [
+  "check",
+  "--history"
+ ],
+ "git": true,
+ "steps": [
+  {
+   "write": {
+    "more.txt": "clean\n"
+   }
+  },
+  {
+   "commit": "a second commit"
+  },
+  {
+   "craft": "commit",
+   "of": "HEAD",
+   "header": "committer zebrafish <fixture@invalid> 1767225600 +0000",
+   "ref": "refs/heads/crafted"
+  }
+ ]
+}

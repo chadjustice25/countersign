@@ -1,0 +1,27 @@
+{
+ "argv": [
+  "check",
+  "--history"
+ ],
+ "git": true,
+ "committer_email": "zebrafish@invalid",
+ "steps": [
+  {
+   "write": {
+    "more.txt": "clean\n"
+   }
+  },
+  {
+   "commit": "a second commit"
+  },
+  {
+   "craft": "commit",
+   "of": "HEAD",
+   "replace": [
+    "author fixture <",
+    "author fixture<"
+   ],
+   "ref": "refs/heads/crafted"
+  }
+ ]
+}

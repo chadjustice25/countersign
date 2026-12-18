@@ -1,0 +1,20 @@
+{
+ "argv": [
+  "check",
+  "--history",
+  "--range",
+  "HEAD~1..HEAD"
+ ],
+ "git": true,
+ "committer_email": "zebrafish@invalid",
+ "steps": [
+  {
+   "write": {
+    "README.md": "Clone it from zebrafish, again.\n"
+   }
+  },
+  {
+   "commit": "more"
+  }
+ ]
+}

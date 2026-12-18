@@ -858,11 +858,8 @@ def run_config(case_dir: str, tmp: str, expect: Dict[str, object]) -> Run:
         if str(word) in jtext:
             run.problems.append(f"the --json output holds {word!r}, which output_lacks names")
     if "content" in cmd["argv"]:  # type: ignore[operator]
-        for n, term in enumerate(case_terms(os.path.join(case_dir, "personal", "content.json"),
-                                            os.path.join(case_dir, "project", ".harness", "content.json")), 1):
-            for label, printed in (("text", text), ("--json", jtext)):
-                if term.lower() in printed.lower():
-                    run.problems.append(f"the {label} output holds string {n} of the case's private ones")
+        run.problems += leaked(case_terms(os.path.join(case_dir, "personal", "content.json"),
+                                          os.path.join(case_dir, "project", ".harness", "content.json")), text, jtext)
     if expect.get("json"):
         try:
             data = json.loads(jtext.splitlines()[0])
@@ -876,24 +873,57 @@ def run_config(case_dir: str, tmp: str, expect: Dict[str, object]) -> Run:
     return run
 
 
-CONTENT_KEYS = {"terms", "term", "word", "case_sensitive", "public_in", "notes", "exclude"}
+# The names a content layer's own keys have. As a key, one of these is the layer's shape and not private; as a
+# value, the same word is whatever the person wrote there, and is.
+CONTENT_KEYS = {"terms", "term", "word", "case_sensitive", "public_in", "repository", "where", "notes", "exclude"}
+
+
+def leaked(terms: List[str], text: str, jtext: str) -> List[str]:
+    """A problem for each private string that either output holds: as printed, and, for the JSON, as its
+    strings read once it is parsed too (an escape such as `\\u00e9` must not hide a letter)."""
+    def strings(node: object) -> Iterator[str]:
+        if isinstance(node, str):
+            yield node
+        elif isinstance(node, list):
+            for item in node:
+                yield from strings(item)
+        elif isinstance(node, dict):
+            for key, value in node.items():
+                yield str(key)
+                yield from strings(value)
+
+    read: List[str] = []
+    for line in jtext.splitlines():
+        try:
+            read += list(strings(json.loads(line)))
+        except ValueError:
+            pass
+    problems: List[str] = []
+    for n, term in enumerate(terms, 1):
+        for label, printed in (("text", text), ("--json", jtext), ("--json", "\n".join(read))):
+            problem = f"the {label} output holds string {n} of the case's private ones"
+            if term.lower() in printed.lower() and problem not in problems:
+                problems.append(problem)
+    return problems
 
 
 def case_terms(personal: str, project: str) -> List[str]:
     """What a content case must never print: every string in its personal layer, keys included (a list
-    written in the wrong shape has terms for keys), apart from the layer's own key names and its
-    `exclude`; and whatever a committed layer has under `terms`. A layer that is not JSON gives its
-    quoted strings; one that cannot be read has none."""
-    def strings(node: object, skip: Set[str]) -> Iterator[str]:
+    written in the wrong shape has terms for keys), apart from the layer's own key names where they are
+    keys, and its `exclude`; and whatever a committed layer has under `terms`. A layer that is not JSON
+    gives its quoted strings; one that cannot be read has none."""
+    from harnesslib import content
+
+    def strings(node: object, skip: Set[str]) -> Iterator[Tuple[str, bool]]:  # (the string, whether it is a key)
         if isinstance(node, str):
-            yield node
+            yield node, False
         elif isinstance(node, list):
             for item in node:
                 yield from strings(item, skip)
         elif isinstance(node, dict):
             for key, value in node.items():
                 if key not in skip:
-                    yield key
+                    yield key, True
                     yield from strings(value, skip)
 
     out: List[str] = []
@@ -911,44 +941,32 @@ def case_terms(personal: str, project: str) -> List[str]:
             found = list(strings(data.get("terms") if isinstance(data, dict) else None, set()))
         else:  # the quoted strings as written too: a key named twice, or a file that is not JSON
             quoted = []
-            for s in re.findall(r'"((?:[^"\\]|\\.)*)"', raw):  # with its escapes read, where they can be
+            for m in re.finditer(r'"((?:[^"\\]|\\.)*)"(\s*:)?', raw):  # with its escapes read, where they can be
                 try:
-                    quoted.append(json.loads(f'"{s}"'))
+                    quoted.append((json.loads(f'"{m.group(1)}"'), bool(m.group(2))))
                 except ValueError:
-                    quoted.append(s)
-            found = list(strings(data, {"exclude"})) + [s for s in quoted
-                                                        if not (isinstance(data, dict) and s in map(str, data.get("exclude") or []))]
-        # What a well-formed `public_in` holds is not private: its two key names, a repository's first commit,
-        # and the places named. That is so by position, never by value: a string that is also written anywhere
-        # else in the layer (a term that is its own path, say) stays private, and so does all of a malformed one.
+                    quoted.append((m.group(1), bool(m.group(2))))
+            left_out = set(map(str, data.get("exclude") or [])) if isinstance(data, dict) and isinstance(data.get("exclude"), list) else set()
+            found = list(strings(data, {"exclude"})) + [(s, key) for s, key in quoted if s not in left_out]
+        # What a `public_in` holds is not private: a repository's first commit, and the places named. That is so
+        # only in a term the command itself would take, and by position, never by value: a string that is also
+        # written anywhere else in the layer (a term that is its own path, say) stays private, and so does all
+        # that a term written wrongly holds.
         places: Dict[str, int] = {}
-
-        def public(node: object) -> None:
-            if isinstance(node, dict):
-                for key, value in node.items():
-                    if key == "public_in" and isinstance(value, list):
-                        for item in value:
-                            if not isinstance(item, dict):
-                                continue
-                            said = [k for k in ("repository", "where") if k in item]
-                            if isinstance(item.get("repository"), str) and re.fullmatch("[0-9a-f]{40}", item["repository"]):
-                                said.append(item["repository"])
-                            if isinstance(item.get("where"), list):
-                                said += [w for w in item["where"] if isinstance(w, str)]
-                            for text in said:
-                                places[text] = places.get(text, 0) + 1
-                    else:
-                        public(value)
-            elif isinstance(node, list):
-                for item in node:
-                    public(item)
-        if not committed:
-            public(data)
-        for text in found:
-            if places.get(text) and found.count(text) <= 2 * places[text]:  # each is in `found` twice: read, and as quoted
+        if not committed and isinstance(data, dict) and isinstance(data.get("terms"), list):
+            for item in data["terms"]:
+                if isinstance(item, dict) and content.term_problem(item) is None:
+                    for rule in item.get("public_in", []):
+                        for text in [rule["repository"]] + rule["where"]:
+                            places[text] = places.get(text, 0) + 1
+        values = [text for text, key in found if not key]
+        for text, key in found:
+            if key and text in CONTENT_KEYS:
+                continue
+            if not key and places.get(text) and values.count(text) <= 2 * places[text]:  # each is in `found` twice: read, and as quoted
                 continue
             for part in re.split("[\ud800-\udfff]", text.strip()):  # around what no output can hold: the rest must not show
-                if len(part) >= 3 and part not in CONTENT_KEYS and part not in out:
+                if len(part) >= 3 and part not in out:
                     out.append(part)
     return out
 
@@ -1018,9 +1036,16 @@ def run_content(case_dir: str, tmp: str, expect: Dict[str, object]) -> Run:
                 kind = str(step["craft"])
                 raw = subprocess.run(["git", "-C", root, "cat-file", kind, str(step["of"])], check=True,
                                      stdout=subprocess.PIPE).stdout
+                if "replace" in step:  # [old, new]: the first place the old text stands, in the bytes named
+                    old, new = (str(s).encode(str(step.get("bytes", "utf-8"))) for s in step["replace"])
+                    if old not in raw:
+                        raise ValueError(f"cmd.json craft: nothing to replace in the {kind}")
+                    raw = raw.replace(old, new, 1)
                 head, gap, rest = raw.partition(b"\n\n")
                 if "header" in step:
                     head += b"\n" + str(step["header"]).encode()
+                elif "replace" in step:
+                    pass
                 else:
                     rows = head.split(b"\n")
                     at = [i for i, row in enumerate(rows) if row.startswith(str(step["after"]).encode() + b" ")][0]
@@ -1030,6 +1055,19 @@ def run_content(case_dir: str, tmp: str, expect: Dict[str, object]) -> Run:
                                       input=head + gap + rest, check=True, stdout=subprocess.PIPE).stdout.decode().strip()
                 subprocess.run(["git", "-C", root, "update-ref", str(step["ref"]), made], check=True,
                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            elif "craft_tree" in step:  # a folder list git reads and would not write, in a commit of its own on HEAD
+                spec = step["craft_tree"]
+                listed = b""
+                for mode, name, of in spec["entries"]:  # of: what the entry names, as `git rev-parse` takes it
+                    sha = subprocess.run(["git", "-C", root, "rev-parse", "--verify", str(of)], check=True,
+                                         stdout=subprocess.PIPE).stdout.decode().strip()
+                    listed += f"{mode} {name}".encode() + b"\0" + bytes.fromhex(sha)
+                made = subprocess.run(["git", "-C", root, "hash-object", "--literally", "-t", "tree", "-w", "--stdin"],
+                                      input=listed, check=True, stdout=subprocess.PIPE).stdout.decode().strip()
+                made = subprocess.run(["git", "-C", root, "commit-tree", made, "-p", "HEAD", "-m", str(spec.get("message", "crafted"))],
+                                      env=who, check=True, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE).stdout.decode().strip()
+                subprocess.run(["git", "-C", root, "update-ref", str(spec["ref"]), made], check=True,
+                               stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             elif step.get("shallow"):  # as a clone of depth 1 is: HEAD's commit is the edge
                 head = subprocess.run(["git", "-C", root, "rev-parse", "HEAD"], check=True, stdout=subprocess.PIPE).stdout
                 with open(os.path.join(root, ".git", "shallow"), "wb") as fh:
@@ -1037,13 +1075,18 @@ def run_content(case_dir: str, tmp: str, expect: Dict[str, object]) -> Run:
             else:
                 raise ValueError(f"cmd.json step not understood: {sorted(step)}")
     layer = os.path.join(env["HARNESS_CONFIG_HOME"], "content.json")
-    if cmd.get("git") and os.path.isfile(layer):
+    if cmd.get("git") and os.path.isfile(layer) and not os.path.islink(layer):
         # `<first-commit>` as a public_in's repository: the first commit this case made. `<each-first-commit>`:
         # that item once for every first commit. Only there: the same text as a term, or anywhere else, is left
-        # as written.
+        # as written. So is all of a layer that names a key twice (written back, it would name it once), and
+        # one that is a link (writing would go through it, to the control's own file).
+        def once(pairs: List[Tuple[str, object]]) -> Dict[str, object]:
+            if len({key for key, _ in pairs}) != len(pairs):
+                raise ValueError("a key is there twice")
+            return dict(pairs)
         try:
             with open(layer, encoding="utf-8") as fh:
-                held = json.load(fh)
+                held = json.load(fh, object_pairs_hook=once)
         except ValueError:
             held = None
         swapped = False
@@ -1061,8 +1104,9 @@ def run_content(case_dir: str, tmp: str, expect: Dict[str, object]) -> Run:
                     rules[at:at + 1] = [dict(rule, repository=sha) for sha in sorted(every)]
                     swapped = True
         if swapped:
-            with open(layer, "w", encoding="utf-8") as fh:
+            with open(layer + ".new", "w", encoding="utf-8") as fh:
                 json.dump(held, fh, indent=1)
+            os.replace(layer + ".new", layer)
     write_files(root, cmd.get("untracked") or {})  # type: ignore[arg-type]
     cwd = os.path.join(root, str(cmd.get("cwd", "")))
     before = snapshot_tree(root)
@@ -1081,10 +1125,7 @@ def run_content(case_dir: str, tmp: str, expect: Dict[str, object]) -> Run:
         run.problems.append("changed files under the project; content never writes")
     terms = case_terms(layer, os.path.join(case_dir, "project", ".harness", "content.json"))  # the layer as it ran
     terms += [str(w) for w in cmd.get("never_printed") or []]  # type: ignore[union-attr]
-    for n, term in enumerate(terms, 1):  # the rule the gate exists for: where a term is, never what it is
-        for label, printed in (("text", text), ("--json", jtext)):
-            if term.lower() in printed.lower():
-                run.problems.append(f"the {label} output holds string {n} of the case's private ones")
+    run.problems += leaked(terms, text, jtext)  # the rule the gate exists for: where a term is, never what it is
     try:
         data = json.loads(jtext.splitlines()[0])
     except (ValueError, IndexError):

@@ -1,0 +1,16 @@
+{
+ "argv": [
+  "check"
+ ],
+ "git": true,
+ "steps": [
+  {
+   "git": [
+    "sparse-checkout",
+    "set",
+    "--no-cone",
+    "/safe.txt"
+   ]
+  }
+ ]
+}
