@@ -1,0 +1,8 @@
+{
+ "argv": [
+  "check",
+  "--history"
+ ],
+ "git": true,
+ "author_email": "zebrafish@invalid"
+}

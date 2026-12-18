@@ -1,0 +1,8 @@
+{
+ "verdict": "ERROR",
+ "reason_contains": "the content config is wrong",
+ "output_contains": [
+  "bad-term",
+  "term 1 has a public_in that is not a list of"
+ ]
+}

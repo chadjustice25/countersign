@@ -876,7 +876,7 @@ def run_config(case_dir: str, tmp: str, expect: Dict[str, object]) -> Run:
     return run
 
 
-CONTENT_KEYS = {"terms", "term", "word", "case_sensitive", "notes", "exclude"}
+CONTENT_KEYS = {"terms", "term", "word", "case_sensitive", "public_in", "notes", "exclude"}
 
 
 def case_terms(personal: str, project: str) -> List[str]:
@@ -918,7 +918,23 @@ def case_terms(personal: str, project: str) -> List[str]:
                     quoted.append(s)
             found = list(strings(data, {"exclude"})) + [s for s in quoted
                                                         if not (isinstance(data, dict) and s in map(str, data.get("exclude") or []))]
+        said: Set[str] = set()  # what a term's `public_in` holds is not private: a repository's name and places in it
+
+        def public(node: object) -> None:
+            if isinstance(node, dict):
+                for key, value in node.items():
+                    if key == "public_in":
+                        said.update(strings(value, set()))
+                    else:
+                        public(value)
+            elif isinstance(node, list):
+                for item in node:
+                    public(item)
+        if not committed:
+            public(data)
         for text in found:
+            if text in said:
+                continue
             for part in re.split("[\ud800-\udfff]", text.strip()):  # around what no output can hold: the rest must not show
                 if len(part) >= 3 and part not in CONTENT_KEYS and part not in out:
                     out.append(part)
@@ -990,6 +1006,15 @@ def run_content(case_dir: str, tmp: str, expect: Dict[str, object]) -> Run:
                     fh.write(head)
             else:
                 raise ValueError(f"cmd.json step not understood: {sorted(step)}")
+    layer = os.path.join(env["HARNESS_CONFIG_HOME"], "content.json")
+    if cmd.get("git") and os.path.isfile(layer):  # `<first-commit>` in the personal layer: this repository's own
+        with open(layer, encoding="utf-8") as fh:
+            text = fh.read()
+        if "<first-commit>" in text:
+            first = subprocess.run(["git", "-C", root, "rev-list", "--max-parents=0", "HEAD"], check=True,
+                                   stdout=subprocess.PIPE).stdout.decode().split()[0]
+            with open(layer, "w", encoding="utf-8") as fh:
+                fh.write(text.replace("<first-commit>", first))
     write_files(root, cmd.get("untracked") or {})  # type: ignore[arg-type]
     cwd = os.path.join(root, str(cmd.get("cwd", "")))
     before = snapshot_tree(root)

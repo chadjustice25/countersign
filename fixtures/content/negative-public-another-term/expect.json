@@ -1,0 +1,10 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "1 hit(s) of 1 term(s) in 1 place(s)",
+ "output_contains": [
+  "README.md:1: term 2 [private-term]"
+ ],
+ "output_lacks": [
+  "term 1 ["
+ ]
+}

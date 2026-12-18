@@ -16,6 +16,13 @@ escape. No message names this machine's path to a layer: a home folder may itsel
            asks that no ASCII letter, digit or underscore touch it on either side; `case_sensitive`
            asks for the exact case. At least 3 characters, no space at an end, no line break.
            Numbered from 1 in the order written.
+           A term that is public by nature in one repository (the owner's account in its address,
+           the author's name on its commits) says so itself: "public_in": [{"repository": "<that
+           repository's first commit, 40 hex digits>", "where": ["commit-identities", "README.md"]}].
+           `commit-identities` is the author, committer and tagger lines; any other entry is a path
+           pattern from the root (as fnmatch), for a file's content, its path, and what git holds for
+           it. A hit there is not a finding; the result line counts such hits ("public here"). In any
+           other repository, in a shallow clone, and outside git, the term is public nowhere.
   exclude  harness and project layers only. A list of path patterns (as fnmatch, on the path from
            the root with `/`; `*` crosses folders) that are not read. A personal layer cannot
            add one: skipping a file is a project change, made in a commit that is reviewed.
@@ -77,7 +84,9 @@ CONFIG_PRIVATE = (("terms",), ("notes",))
 CONFIG_KEYS = ("terms", "exclude", "notes")  # any other key is counted, never named: it may be a misspelt `terms`
 MIN_TERM = 3
 MAX_LISTED = 200  # finding lines printed; the rest are counted (the JSON carries them all)
-TERM_KEYS = {"term", "word", "case_sensitive"}
+TERM_KEYS = {"term", "word", "case_sensitive", "public_in"}
+IDENTITIES = "commit-identities"  # in a term's public_in: the author, committer and tagger lines
+REPOSITORY = re.compile(r"[0-9a-f]{40}\Z")
 ALLOWED = "a personal layer may set only terms and notes"
 # Every git call: no replaced objects and no grafts (history is read as stored), paths taken as written
 # (no pathspec magic), and no lock taken in a repository this command only reads.
@@ -121,7 +130,16 @@ def term_problem(item: Any) -> Optional[str]:
         text: Any = item
     elif isinstance(item, dict):
         if set(item) - TERM_KEYS:
-            return "has a key other than term, word and case_sensitive"
+            return "has a key other than term, word, case_sensitive and public_in"
+        public = item.get("public_in", [])
+        if not isinstance(public, list) or not all(
+                isinstance(p, dict) and set(p) == {"repository", "where"}
+                and isinstance(p["repository"], str) and REPOSITORY.match(p["repository"])
+                and isinstance(p["where"], list) and p["where"]
+                and all(isinstance(w, str) and w.strip() and not w.startswith("/") for w in p["where"])
+                for p in public):
+            return ('has a public_in that is not a list of {"repository": "<its first commit, 40 hex digits>", '
+                    '"where": ["commit-identities" or a path pattern from the root, ...]}')
         if any(not isinstance(item.get(k, False), bool) for k in ("word", "case_sensitive")):
             return "word and case_sensitive must be true or false"
         text = item.get("term")
@@ -201,12 +219,18 @@ class Term:
         # on bytes, re.IGNORECASE folds the ASCII letters only: any other letter of a term matches as written
         flags = 0 if exact else re.IGNORECASE
         self.pattern = re.compile(body, flags)
+        # repository (its first commit) -> where the term is public there: this person's decision, kept with the term
+        self.public: Dict[str, List[str]] = {}
+        for p in (item.get("public_in") or []) if isinstance(item, dict) else []:
+            self.public.setdefault(p["repository"], []).extend(p["where"])
         self.every = re.compile(b"(?=(" + body + b"))", flags)  # every place it starts, overlapping ones too
 
 
 class Hit:
-    def __init__(self, fid: str, where: str, term: int, line: Optional[int] = None):
+    def __init__(self, fid: str, where: str, term: int, line: Optional[int] = None,
+                 place: Optional[Tuple[str, str]] = None):
         self.id, self.where, self.term, self.line = fid, where, term, line
+        self.place = place  # ("file", path from the root) or ("identity", ""): what a term's public_in can name
 
     def text(self) -> str:
         at = f"{self.where}:{self.line}" if self.line is not None else self.where
@@ -373,12 +397,12 @@ def check_tree(root: str, paths: List[str], terms: List[Term], exclude: List[str
             seen[rel] = any(fnmatch.fnmatchcase(rel, pat) for pat in exclude)
             if not seen[rel]:
                 for _, number in scan(rel.encode("utf-8", "surrogateescape"), terms):
-                    hits.append(Hit("private-term-path", masked(rel, terms), number))
+                    hits.append(Hit("private-term-path", masked(rel, terms), number, place=("file", rel)))
         return not seen[rel]
 
-    def lines(data: bytes, where: str) -> None:
+    def lines(data: bytes, where: str, rel: str) -> None:
         for line, number in scan(data, terms):
-            hits.append(Hit("private-term", where, number, line))
+            hits.append(Hit("private-term", where, number, line, place=("file", rel)))
 
     entries = staged_files(root, cwd_paths, terms)
     if entries is None:
@@ -388,7 +412,7 @@ def check_tree(root: str, paths: List[str], terms: List[Term], exclude: List[str
                 data = on_disk(root, rel, shown)
                 if data is None:
                     raise ContentError(f"cannot read {shown}: it is no longer there")
-                lines(data, shown)
+                lines(data, shown, rel)
     else:
         holders: Dict[str, List[str]] = {}
         for rel, mode, sha in entries:
@@ -403,12 +427,12 @@ def check_tree(root: str, paths: List[str], terms: List[Term], exclude: List[str
                 shown = masked(rel, terms)
                 disk = on_disk(root, rel, shown)
                 if disk == data or (disk is not None and disk.replace(b"\r\n", b"\n") == data):
-                    lines(disk, shown)  # the same but for line ends (git on Windows): one report, not two
+                    lines(disk, shown, rel)  # the same but for line ends (git on Windows): one report, not two
                 elif disk is None:
-                    lines(data, f"{shown} (staged, not on disk)")
+                    lines(data, f"{shown} (staged, not on disk)", rel)
                 else:
-                    lines(disk, shown)
-                    lines(data, f"{shown} (staged)")
+                    lines(disk, shown, rel)
+                    lines(data, f"{shown} (staged)", rel)
     read = sum(1 for excluded in seen.values() if not excluded)
     skipped = len(seen) - read
     if not read:
@@ -499,6 +523,23 @@ def history_paths(roots: List[str], trees: Dict[str, List[Tuple[bytes, str, bool
                 stack.append((child, full))
 
 
+def first_commits(root: str) -> List[str]:
+    """The commits with no parent that HEAD descends from: what names this repository in a term's public_in.
+    A shallow clone answers with its edge, which names nothing, so there a term is public nowhere."""
+    code, out = git(root, "rev-list", "--max-parents=0", "HEAD")
+    return out.decode("ascii", "replace").split() if code == 0 else []
+
+
+def public_here(hit: Hit, by_number: Dict[int, "Term"], repositories: List[str]) -> bool:
+    """Whether this person has said the hit's term is public at the hit's place in this repository."""
+    if hit.place is None:
+        return False
+    where = [w for repo in repositories for w in by_number[hit.term].public.get(repo, ())]
+    if hit.place[0] == "identity":
+        return IDENTITIES in where
+    return any(w != IDENTITIES and fnmatch.fnmatchcase(hit.place[1], w) for w in where)
+
+
 def range_args(rev_range: Optional[str], terms: List[Term]) -> List[str]:
     """What `git rev-list` is given. An option is refused, apart from the four that name sets of refs: one could write a file."""
     if rev_range is None:
@@ -549,17 +590,23 @@ def check_history(root: str, rev_range: Optional[str], terms: List[Term]) -> Tup
                 if part == "tree":
                     roots.append(text.decode("ascii", "replace").strip())
                     continue
+                who = ("identity", "") if part in ("author", "committer") else None
                 for number in sorted({n for _, n in scan(text, terms)}):
-                    hits.append(Hit("private-term-history", f"commit {short} {part}", number))
+                    hits.append(Hit("private-term-history", f"commit {short} {part}", number, place=who))
         elif kind == b"blob":
             where = f"history {masked(paths[sha], terms)} (blob {short})"
             for line_no, number in scan(data, terms):
-                hits.append(Hit("private-term-history", where, number, line_no))
+                hits.append(Hit("private-term-history", where, number, line_no, place=("file", paths[sha])))
         elif kind == b"tree":
             trees[sha] = list(tree_entries(data))
         elif kind == b"tag":
-            for number in sorted({n for _, n in scan(data, terms)}):
+            head, _, message = data.partition(b"\n\n")
+            tagger = b"\n".join(ln for ln in head.split(b"\n") if ln.startswith(b"tagger "))
+            rest = b"\n".join(ln for ln in head.split(b"\n") if not ln.startswith(b"tagger ")) + b"\n\n" + message
+            for number in sorted({n for _, n in scan(rest, terms)}):
                 hits.append(Hit("private-term-history", f"tag {short}", number))
+            for number in sorted({n for _, n in scan(tagger, terms)}):
+                hits.append(Hit("private-term-history", f"tag {short} tagger", number, place=("identity", "")))
     if not commits:
         raise ContentError("the range holds no commit, so no history was read (a range written backwards, an empty "
                            "one, or a set of refs with nothing in it) [nothing-read]")
@@ -570,7 +617,8 @@ def check_history(root: str, rev_range: Optional[str], terms: List[Term]) -> Tup
         if found:
             shown = masked(full.rstrip(b"/").decode("utf-8", "surrogateescape"), terms)
             for number in found:
-                hits.append(Hit("private-term-history", f"history path {shown} (tree {tree[:10]})", number))
+                hits.append(Hit("private-term-history", f"history path {shown} (tree {tree[:10]})", number,
+                                place=("file", full.rstrip(b"/").decode("utf-8", "surrogateescape"))))
     return hits, commits
 
 
@@ -642,10 +690,18 @@ def main(argv: List[str]) -> int:
             raise ContentError("--range says what --history reads, and --history was not given [bad-arguments]")
     except ContentError as exc:
         return done(r.ERROR, str(exc), [], {})
+    let_through: List[Hit] = []
+    if hits and any(t.public for t in terms):
+        by_number = {t.number: t for t in terms}
+        repositories = first_commits(root)
+        let_through = [h for h in hits if public_here(h, by_number, repositories)]
+        hits = [h for h in hits if h not in let_through]
     scope = f"{read} file(s)" + (f", {skipped} excluded" if skipped else "") + \
-        (f", {commits} commit(s)" if args.history else "")
+        (f", {commits} commit(s)" if args.history else "") + \
+        (f", {len(let_through)} hit(s) of {len({h.term for h in let_through})} term(s) public here" if let_through else "")
     extra = {"files": read, "excluded": skipped, "commits": commits if args.history else None,
-             "terms": len(terms), "hits": [h.obj() for h in hits]}
+             "terms": len(terms), "hits": [h.obj() for h in hits],
+             "public_here": {"hits": len(let_through), "terms": sorted({h.term for h in let_through})}}
     if not hits:
         return done(r.PASS, f"{scope}, {len(terms)} term(s), 0 hits", [], extra)
     tally: Dict[str, int] = {}

@@ -1,0 +1,11 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "1 hit(s) of 1 term(s) in 1 place(s)",
+ "output_contains": [
+  " message: term 1 [private-term-history]",
+  "1 hit(s) of 1 term(s) public here"
+ ],
+ "output_lacks": [
+  " author: term"
+ ]
+}

@@ -1,0 +1,11 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "private-term-history x1",
+ "output_contains": [
+  " author: term 1 [private-term-history]",
+  "public here"
+ ],
+ "output_lacks": [
+  "README.md:"
+ ]
+}

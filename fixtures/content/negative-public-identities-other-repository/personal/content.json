@@ -1,0 +1,16 @@
+{
+ "terms": [
+  {
+   "term": "zebrafish",
+   "public_in": [
+    {
+     "repository": "0123456789abcdef0123456789abcdef01234567",
+     "where": [
+      "commit-identities"
+     ]
+    }
+   ]
+  },
+  "quokka-lab"
+ ]
+}

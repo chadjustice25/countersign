@@ -1,0 +1,8 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "private-term-history x2",
+ "output_contains": [
+  " committer: term 1 [private-term-history]",
+  " tagger: term 1 [private-term-history]"
+ ]
+}

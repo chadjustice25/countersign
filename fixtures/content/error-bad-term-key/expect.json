@@ -1,7 +1,1 @@
-{
- "verdict": "ERROR",
- "reason_contains": "bad-term x1",
- "output_contains": [
-  "error terms[1]: term 1 has a key other than term, word and case_sensitive"
- ]
-}
+{"verdict": "ERROR", "reason_contains": "bad-term x1", "output_contains": ["error terms[1]: term 1 has a key other than term, word, case_sensitive and public_in"]}
