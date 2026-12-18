@@ -24,9 +24,9 @@ def _finite(text: str) -> float:
     return value
 
 
-def loads(text: str) -> Any:
+def loads(text: str, object_pairs_hook: Any = None) -> Any:
     """json.loads, refusing NaN, Infinity and numbers that overflow to infinity (ValueError)."""
-    return json.loads(text, parse_constant=_no_constant, parse_float=_finite)
+    return json.loads(text, parse_constant=_no_constant, parse_float=_finite, object_pairs_hook=object_pairs_hook)
 
 
 def dumps(obj: Any, **kwargs: Any) -> str:

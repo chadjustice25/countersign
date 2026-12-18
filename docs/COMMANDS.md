@@ -51,7 +51,7 @@ Exit codes: 0 PASS, 1 FAIL, 3 ERROR (D15). A gate wrapping a tool translates the
 - `harnesslib/spec.py`: reads a task spec's `harness-spec` block (only what `gate` needs).
 - `harnesslib/lint.py`: `harness lint` (B3), and owner of the `lint` config name: its checks and what a personal layer may change (only tighten). Check ids in its docstring.
 - `harnesslib/gate.py`: the gate runner, and owner of the `gate` config name: the environment allowlist and the output cap, and what a personal layer may change (only narrow them).
-- `harnesslib/strictjson.py`: JSON as the standard defines it, no NaN or Infinity (I03, RV); every place the harness reads JSON a person or worker wrote uses it.
+- `harnesslib/strictjson.py`: JSON as the standard defines it, no NaN or Infinity (I03, RV); the settings layers, the log's records and the gate's JSON use it; the identity file and one flag in `project.json` are still read with the standard reader.
 - `harnesslib/log.py`: the evidence-log writer (`harness log`): common fields, identity file, session file, order and rule checks under a file lock.
 - `harnesslib/registry.py`: the registry (`harness registry`): checks, guard fields for personal layers (D63), subagent rendering. Contract: `docs/harness/CONTRACTS.md` §6.
 - `harnesslib/config.py`: the config loader (`harness config`): the three layers, the merge with each value's layer, the ownership rule, and leaving out a personal layer that breaks a rule. Contract: `docs/harness/CONTRACTS.md` §7.

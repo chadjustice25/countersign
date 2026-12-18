@@ -520,7 +520,7 @@ def render(reg: Dict[str, Any], name: str) -> str:
     lane = reg["lanes"][name]
     mid = model_id(lane["model"], reg["models"][lane["model"]])
     desc = (f"Harness lane pinned to {mid} at {lane['effort']} effort (D41). Spawn only when the task's "
-            "work order or `harness route` names this lane, and pass no model or effort on the spawn call; either "
+            "work order names this lane, and pass no model or effort on the spawn call; either "
             f"would override this file. Used for: {lane.get('use_for') or 'see harnesslib/policy/registry.json'}.")
     lines = ["---", f"{MARKER} from the harness registry, lane {name}; edit the registry, not this file.",
              f"name: {AGENT_PREFIX}{name}", f"description: {yaml_value(desc)}",

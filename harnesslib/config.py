@@ -46,6 +46,7 @@ import sys
 from typing import Any, Dict, Iterator, List, Optional, Set, Tuple
 
 from harnesslib import result as r
+from harnesslib import strictjson
 
 # The tool's own settings and rules sit inside the package, so that an installed copy finds them.
 HARNESS_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -222,7 +223,7 @@ def read_layer(name: str, layer: str, path: str) -> Dict[str, Any]:
     hook = once if getattr(owner(name), "CONFIG_PRIVATE", ()) else None
     try:
         with open(path, encoding="utf-8") as fh:
-            data = json.load(fh, object_pairs_hook=hook)
+            data = strictjson.loads(fh.read(), object_pairs_hook=hook)  # no NaN or Infinity: `config show --json` writes what it read
     except OSError as exc:
         raise LoadError(f"cannot read {layer} {name}.json {path}: {exc.strerror}")
     except KeyTwice:  # JSON keeps the last, so a setting written twice would be half ignored and say nothing

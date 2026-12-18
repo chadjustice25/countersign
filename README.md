@@ -2,58 +2,60 @@
 
 **One model writes. Another vendor's model countersigns. The record keeps both, on the plans you already pay for.**
 
-`countersign` is a small command-line tool, `harness`, that AI coding sessions work inside. It does not run the models. It checks the work order before a model starts, judges the result with a gate the model cannot edit, and writes down what happened, so that "the agent says it passed" becomes "this gate passed at this commit, and a model from another vendor reviewed it".
+That line is the way of working this tool is built for. `countersign` is a small command-line tool, `harness`, that gives that way of working its parts. It does not run the models.
 
-Python 3.11 or later, standard library only. No dependencies to install or audit.
+Today it has the parts: a check on the work order before a model starts, a gate that is run from outside the worker's folder, and a log of checked records for sessions, attempts and reviews. **It does not yet tie them together.** Nothing in the tool forces a review to exist, compares the reviewer's vendor with the writer's, or binds a gate result to a commit. A launcher that does those three in one command is designed and not built; until then the person or the coordinating session makes the calls in order.
+
+Python 3.11 or later. The tool imports nothing outside the standard library. Building the package needs setuptools; the selftest also needs git and bash.
 
 ## What it does
 
 | Part | Command | What it is for |
 |---|---|---|
-| Work orders | `harness lint` | A task is a Markdown file with a small header: what it owns, what it must not touch, its gate. Lint checks the header, that the header and the prose agree, the required sections and the done-when commands, and that two tasks meant to run at once do not own the same files. |
-| Gates | `harness gate` | Runs the task's gate against the worker's folder and gives one of three answers: PASS, FAIL, or ERROR ("could not judge"). A gate inside the worker's reach is refused. |
-| Evidence log | `harness log`, `harness scoreboard` | Appends one checked record per session, attempt, review and usage reading. The scoreboard reads them back: first-try pass rate, how often a gate could not judge, plan usage. |
-| Registry | `harness registry` | Which providers, models and plans exist on this machine, and which can run here. |
-| Settings | `harness config` | Every setting comes from three layers (the tool, the project, the person), and the tool shows which layer each value came from. |
-| Content gate | `harness content check` | Keeps a person's private terms out of what is published. The terms live only on their machine and are never printed. |
-| Selftest | `harness selftest` | 517 controls. Each check is shown to pass on good input, fail on bad input, and say "error" when it cannot judge. |
+| Work orders | `harness lint` | A task is a Markdown file with a small header: what it owns, what it must not touch, its gate. Lint checks the header's fields, compares some of them with the prose, and checks the required sections and that the done-when lines name a command. Two tasks that own the same files get a warning, or an error when you ask to run them at once (`--parallel`). |
+| Gates | `harness gate` | Runs the task's gate against the worker's folder and gives one of three answers: PASS, FAIL, or ERROR ("could not judge"). It refuses a work order or a gate program that sits inside the worker's folder. It does not follow what the gate program then reads: a gate written as an interpreter plus a script the worker can edit is not caught, so keep the gate and what it loads out of the worker's reach. |
+| Evidence log | `harness log`, `harness scoreboard` | Appends one record at a time (session start and end, task, attempt, review, usage reading), each checked against the record rules. The rules check what a record says, not who wrote it or whether it is the only one. The scoreboard reads the records back: first-try pass rate, how often a gate could not judge, plan usage. |
+| Registry | `harness registry` | Which providers, models and plans this machine's settings name, and which lanes those settings allow. It reads settings; it does not test a sign-in. |
+| Settings | `harness config` | The tool's five settings files each come from three layers (the tool, the project, the person). `harness config show` prints every value with the layer it came from. |
+| Content gate | `harness content check` | Looks for a person's private terms in the files a repository tracks and, when asked (`--history`), in everything git holds. The terms live only on their machine and are never printed. It finds only the terms it is given, skips what the project excludes, folds case for ASCII letters only, and has to be run before publishing to be of use. |
+| Selftest | `harness selftest` | 518 cases. Each has a verdict it must reach (pass on good input, fail on bad input, or "error" when it cannot judge) and, for all but twelve, text the reason must contain. |
 
 The full list, with options, is in [docs/COMMANDS.md](docs/COMMANDS.md).
 
 ## Try it
 
 ```sh
-git clone <this repository's URL> countersign
+git clone REPOSITORY-URL countersign
 cd countersign
-bin/harness                 # lists the commands
-bin/harness selftest        # 517 controls, about three minutes
+bin/harness --help          # lists the commands
+bin/harness selftest        # 518 cases, a few minutes
 ```
 
 To use it from another project, install it and run `harness` there:
 
 ```sh
 uv tool install .           # from the clone; or: python -m pip install .
-harness config check        # in your project: every setting and where it came from
+harness config show         # in your project: every setting and the layer it came from
 ```
 
-An installed copy carries the tool, not its controls. The selftest runs from a clone.
+An installed copy carries the tool, not its controls: the selftest runs from a clone. With uv, keep the default link mode; `--link-mode symlink` makes the tool refuse its own settings files as links.
 
 ## State
 
 Version 0.1.0. This is the core of a tool built and used inside a private lab repository, imported here as one commit.
 
-What has been run, and what has not:
-
 | Check | Result |
 |---|---|
-| `bin/harness selftest`, macOS, Python 3.13 | 517 controls pass |
-| `bin/harness selftest`, macOS, Python 3.11 | 517 controls pass |
+| `bin/harness selftest`, macOS, Python 3.13 | 518 pass |
+| `bin/harness selftest`, macOS, Python 3.11 | 518 pass |
+| `bin/harness selftest`, Linux (GitHub's runners), Python 3.11 and 3.13 | all pass; run on every push |
 | Install into a fresh Python 3.11 environment (`uv pip install .`) | the command runs and finds its packaged settings |
-| `bin/harness selftest`, Linux (GitHub's runners), Python 3.11 and 3.13 | 517 controls pass, on every push |
 | Windows | not run; not supported yet |
 
-Known gaps: the contracts and design documents the code's comments point to are not published here yet; the settings check accepts a setting name it does not know; the launcher that starts a worker, judges it and records the review in one command is designed but not built.
+Known gaps: the launcher described above; the contracts and design documents that the code's comments point to are not published here yet; a settings file may hold a key the tool does not know and is told nothing; an installed copy cannot run the selftest.
 
 ## How it was checked
 
-Each part of the tool was reviewed by a model from a different vendor than the one that wrote it, and each reviewer's findings were checked against the code before anything was changed. The fixes made after the latest reviews, and this repository's packaging change, have not been reviewed yet. The content gate has a mutation proof: 82 deliberate breakages, each of which turns the expected controls red. Those records are in the lab repository and will be published here with the documents.
+Each part of the tool was reviewed by a model from a different vendor than the one that wrote it, and each reviewer's findings were checked against the code before anything was changed. The content gate has a mutation proof: 82 deliberate breakages, each of which turns the expected controls red.
+
+Most of those records are still in the lab repository, so they are the author's report and cannot be checked from here yet. The first one that can is in [docs/reviews](docs/reviews): the outside review of this repository's packaging and of this README, word for word, with what was done about each finding.

@@ -11,7 +11,8 @@ escape. No message names this machine's path to a layer: a home folder may itsel
 
 `content.json`, in the three layers of `harness config`:
   terms    personal layer only. A list; each item is a string, or {"term": "...", "word": true,
-           "case_sensitive": true}. A term matches anywhere in a line, in any letter case; `word`
+           "case_sensitive": true}. A term matches anywhere in a line, in either case of the ASCII
+           letters (any other letter matches only as written, so list both forms of such a term); `word`
            asks that no ASCII letter, digit or underscore touch it on either side; `case_sensitive`
            asks for the exact case. At least 3 characters, no space at an end, no line break.
            Numbered from 1 in the order written.

@@ -60,7 +60,10 @@ jobs:
         run: python -m pip install .
       - name: The installed command finds its settings from an empty folder
         run: |
-          cd "$RUNNER_TEMP"
+          cd "$(mktemp -d "$RUNNER_TEMP/empty.XXXXXX")"
           harness config check
-          code=0; harness selftest || code=$?   # the step's shell stops at the first failure
-          test "$code" -eq 3                    # ERROR: an installed copy does not carry the controls
+          harness registry
+          code=0; said=$(harness selftest 2>&1) || code=$?   # the step's shell stops at the first failure
+          echo "$said"
+          test "$code" -eq 3                                 # ERROR: an installed copy does not carry the controls,
+          echo "$said" | grep -q "not part of an installed copy"   # and for that reason, not another

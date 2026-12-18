@@ -15,6 +15,17 @@ harness = "harnesslib.cli:entry"
 
 [tool.setuptools]
 packages = ["harnesslib"]
+include-package-data = false
 
+# Named one by one: a stray file beside them must not ship.
 [tool.setuptools.package-data]
-harnesslib = ["policy/*", "rules/*"]
+harnesslib = [
+    "policy/content.json",
+    "policy/gate.json",
+    "policy/lint.json",
+    "policy/project.json",
+    "policy/registry.json",
+    "policy/lane-prompt.md",
+    "rules/evidence-log.json",
+    "rules/research-lane.json",
+]
