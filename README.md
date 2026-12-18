@@ -50,6 +50,7 @@ Version 0.1.0. This is the core of a tool built and used inside a private lab re
 | `bin/harness selftest`, macOS, Python 3.11 | 518 pass |
 | `bin/harness selftest`, Linux (GitHub's runners), Python 3.11 and 3.13 | all pass; run on every push |
 | Install into a fresh Python 3.11 environment (`uv pip install .`) | the command runs and finds its packaged settings |
+| Secret scan of the whole history with a pinned gitleaks (`scripts/ci/secret-scan.sh`) | no leaks; it has seven controls of its own; run on every push |
 | Windows | not run; not supported yet |
 
 Known gaps: the launcher described above; the design document and the decision log that the contract and the code's comments point to are not published here; a settings file may hold a key the tool does not know and is told nothing; an installed copy cannot run the selftest.

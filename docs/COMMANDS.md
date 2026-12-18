@@ -62,4 +62,5 @@ Exit codes: 0 PASS, 1 FAIL, 3 ERROR (D15). A gate wrapping a tool translates the
 - `harnesslib/hook.py`: the hook adapter (`adapt`, verdict to hook output) and the hooks built on it.
 - `harnesslib/selftest.py`: runs every case in `fixtures/<group>/`: `positive[-slug]/` must PASS, `negative-<slug>/` must FAIL and `error-<slug>/` must ERROR, each with `expect.json`'s `reason_contains` in the output. Group kinds (`validate-*`, `hook-*`, `module` for in-memory checks, gate scripts) are described in its docstring.
 - `harnesslib/rules/*.json`: rule sets. Adding a family's record format is a new file here plus its fixtures; no engine change.
+- `scripts/ci/secret-scan.sh`: the secret scan CI runs on every push, over the whole history, with a pinned gitleaks (`secret-scan.json`); its controls are `secret-scan-controls.sh`. `scripts/git-hooks/pre-commit` runs the same gitleaks on staged changes (enable once per clone: `git config core.hooksPath scripts/git-hooks`).
 - `fixtures/`: controls. A rule set is not built until `harness selftest` passes them.
