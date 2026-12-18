@@ -127,6 +127,7 @@ each negative control asserts its specific reason, not merely that something fai
 """
 from __future__ import annotations
 
+import contextlib
 import http.server
 import json
 import os
@@ -140,15 +141,27 @@ import time
 from datetime import datetime
 from typing import Dict, Iterator, List, Optional, Set, Tuple
 
+from harnesslib import controls
 from harnesslib import gate as g
 from harnesslib import hook as h
 from harnesslib import result as r
 from harnesslib import validate as v
 
 PACKAGE_DIR = os.path.dirname(os.path.abspath(__file__))  # holds policy/ and rules/
-HARNESS_DIR = os.path.dirname(PACKAGE_DIR)  # the checkout: bin/ and fixtures/ are here, and only in a checkout
-FIXTURES_DIR = os.path.join(HARNESS_DIR, "fixtures")
-HARNESS_BIN = os.path.join(HARNESS_DIR, "bin", "harness")
+HARNESS_DIR = os.path.dirname(PACKAGE_DIR)  # what a child process needs on its path to import this copy
+FIXTURES_DIR = os.path.join(HARNESS_DIR, "fixtures")  # a checkout's controls and launcher; an installed copy
+HARNESS_BIN = os.path.join(HARNESS_DIR, "bin", "harness")  # has neither as files: controls_here() sets both
+CONTROLS_FROM = "the checkout"
+LAUNCHER = """#!/usr/bin/env python3
+# Written by `harness selftest` in an installed copy, which has no bin/harness. Runs that same copy.
+import sys
+
+sys.path.insert(0, {import_dir!r})
+
+from harnesslib.cli import main  # noqa: E402
+
+sys.exit(main(sys.argv[1:]))
+"""
 CHECKED_MODES = ("report", "enforce")
 DEFAULT_SPEC = """# 000-fixture
 
@@ -1197,13 +1210,52 @@ def loopback_blocked() -> Optional[str]:
     return None
 
 
+@contextlib.contextmanager
+def controls_here() -> Iterator[Optional[str]]:
+    """Point FIXTURES_DIR and HARNESS_BIN at this copy's controls and launcher; yields why it cannot, or None.
+
+    A checkout has both as files. An installed copy has the controls as an archive inside the package
+    (controls.py): they are unpacked, every byte checked, into a private temporary folder with a launcher
+    for this copy beside them, and the folder is removed afterwards.
+    """
+    global FIXTURES_DIR, HARNESS_BIN, CONTROLS_FROM
+    if os.path.isdir(FIXTURES_DIR) and os.path.isfile(HARNESS_BIN):
+        yield None  # a checkout, or already unpacked by a caller further out
+        return
+    archive = os.path.join(PACKAGE_DIR, controls.ARCHIVE_NAME)
+    if not os.path.isfile(archive):
+        yield (f"this copy has no controls: no fixtures/ folder beside harnesslib/ and no {controls.ARCHIVE_NAME} "
+               "inside it; install it from the repository, or run `bin/harness selftest` in a clone")
+        return
+    saved = FIXTURES_DIR, HARNESS_BIN, CONTROLS_FROM
+    tmp = tempfile.mkdtemp(prefix="harness-selftest-controls-")
+    try:
+        try:
+            controls.unpack(archive, os.path.join(tmp, "fixtures"))
+        except controls.Refused as exc:
+            yield f"the controls archive in this copy is refused: {exc}"
+            return
+        os.makedirs(os.path.join(tmp, "bin"))
+        with open(os.path.join(tmp, "bin", "harness"), "w", encoding="utf-8") as fh:
+            fh.write(LAUNCHER.format(import_dir=HARNESS_DIR))
+        FIXTURES_DIR, HARNESS_BIN = os.path.join(tmp, "fixtures"), os.path.join(tmp, "bin", "harness")
+        CONTROLS_FROM = "the package's archive"
+        yield None
+    finally:
+        FIXTURES_DIR, HARNESS_BIN, CONTROLS_FROM = saved
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def run_all(argv: List[str]) -> int:
+    with controls_here() as problem:
+        if problem:
+            print(f"ERROR selftest: {problem}"[:300], file=sys.stderr)
+            return r.ERROR
+        return run_controls(argv)
+
+
+def run_controls(argv: List[str]) -> int:
     only = argv[0] if argv else None
-    if not os.path.isdir(FIXTURES_DIR) or not os.path.isfile(HARNESS_BIN):
-        # an installed copy carries the tool, not its controls: they are run from a checkout
-        print("ERROR selftest: the controls are not part of an installed copy; clone the repository and "
-              "run `bin/harness selftest` there", file=sys.stderr)
-        return r.ERROR
     groups = sorted(g for g in os.listdir(FIXTURES_DIR) if not g.startswith(".") and os.path.isdir(os.path.join(FIXTURES_DIR, g)))
     if only is not None and only not in groups:  # a group that is gone must not pass on no controls
         print(f"ERROR selftest: no group named '{only[:40]}'; known: {', '.join(groups)}"[:300], file=sys.stderr)
@@ -1246,5 +1298,5 @@ def run_all(argv: List[str]) -> int:
         return r.FAIL
     slowest = f", slowest hook process {max(timings)} ms" if timings else ""
     print(f"PASS selftest: {n} control(s), each with its verdict and exact reason; "
-          f"hook adapter agreed with the CLI on {compared}{slowest}")
+          f"hook adapter agreed with the CLI on {compared}{slowest}; controls from {CONTROLS_FROM}")
     return r.PASS

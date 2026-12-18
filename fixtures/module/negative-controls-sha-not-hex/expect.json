@@ -1,0 +1,1 @@
+{"verdict": "FAIL", "reason_contains": "FAIL module: 'plain.txt': its sha256 is not 64 lower-case hex digits"}
