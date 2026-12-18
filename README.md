@@ -1,65 +1,59 @@
-# harness
+# countersign
 
-Files and a small CLI that any orchestrator runs inside: task specs, executed gates, evidence logs, routing. New here? Start with the guide, `docs/harness/GUIDE.md`: how the pieces fit and what a session looks like. Design: `docs/HARNESS_DESIGN.md`; contracts: `docs/harness/CONTRACTS.md`. This file is the command reference. Python 3.11+ (D42; the entry point exits 3 with an ERROR line on anything older, including the macOS system Python 3.9), standard library only, JSON config. Selftest is run on 3.11 and the newest release. Self-contained (no imports from `src/`) so it can move to its own repo (D3, D9).
+**One model writes. Another vendor's model countersigns. The record keeps both, on the plans you already pay for.**
 
-## Built
+`countersign` is a small command-line tool, `harness`, that AI coding sessions work inside. It does not run the models. It checks the work order before a model starts, judges the result with a gate the model cannot edit, and writes down what happened, so that "the agent says it passed" becomes "this gate passed at this commit, and a model from another vendor reviewed it".
 
-| Verb | Step | Status |
+Python 3.11 or later, standard library only. No dependencies to install or audit.
+
+## What it does
+
+| Part | Command | What it is for |
 |---|---|---|
-| `harness validate <file>... --rules <set>` | B0 | built; rule sets `research-lane`, `evidence-log` |
-| `harness gate <spec> [--worktree DIR] [--export-dir DIR] [--json]` | B1 | built; accepts the legacy `OK(`/`FAIL(` result forms; applies the spec's `gate.exit_map` (D43); the gate gets an allowlisted environment plus the spec's `gate.env`, and its captured output is capped (the `gate` config name; F01, I11, RV) |
-| `harness hook <name>` (hook input JSON on stdin) | B1 | built; one hook, `post-tool-use-validate`; a project turns it on in its own settings |
-| `harness log start\|end\|attempt\|append` | B2 | built; appends one validated evidence-log record (CONTRACTS.md §3); identity from `~/.config/harness/identity.json`, usage plan names from the registry |
-| `harness config [show\|check] [<name>] [--json]` | C1 | built; every setting from three layers (harness, project, personal) with the layer each value came from; personal-layer rules (CONTRACTS.md §7) |
-| `harness content check [<path>...] [--history] [--range R] [--json]` | D96 (D8) | built 2026-12-17; the content gate: a person's private terms, listed only in their personal `content.json`, are looked for in every tracked file (as staged, and as on disk where that differs), in file paths and, with `--history`, in everything git holds for every branch and tag: commits, files as stored (removed and binary ones too), names, tags and the refs' own names. It says where a term is (`file:line: term N`), never what it is. ERROR when no terms are in effect or nothing was read. Contract: CONTRACTS.md §11; write-up `docs/evidence/content-gate-2026-12-17.md` |
-| `harness registry [show\|sync] [--check] [--json]` | D48 (part of B4, early) | built; providers, engines, models and lanes from three layers; `sync` writes the native lanes to `.claude/agents/` from the committed layers (D64) |
-| `harness lint [<spec\|dir>...] [--parallel] [--agents] [--json]` | B3 | built; task specs (header fields, D16 header-and-prose agreement, sections, Done-when commands), batches (shared owners, `parallel_safe`, D54), and the generated lane files (exact model ID and effort, D41); settings are the `lint` config name, with `mode: advisory` as the D59 demotion |
-| `harness scoreboard [--json]` | B2 | built; sessions and usage, D19 pace, first-try pass rate, gate ERROR rate, kills, null-field flags |
-| `harness selftest [group]` | B0, extended in B1 and B2 | built; rule sets, gate scripts, hooks, `harness log`, scoreboard, plus the CLI-vs-adapter cross-check |
+| Work orders | `harness lint` | A task is a Markdown file with a small header: what it owns, what it must not touch, its gate. Lint checks the header, that the header and the prose agree, the required sections and the done-when commands, and that two tasks meant to run at once do not own the same files. |
+| Gates | `harness gate` | Runs the task's gate against the worker's folder and gives one of three answers: PASS, FAIL, or ERROR ("could not judge"). A gate inside the worker's reach is refused. |
+| Evidence log | `harness log`, `harness scoreboard` | Appends one checked record per session, attempt, review and usage reading. The scoreboard reads them back: first-try pass rate, how often a gate could not judge, plan usage. |
+| Registry | `harness registry` | Which providers, models and plans exist on this machine, and which can run here. |
+| Settings | `harness config` | Every setting comes from three layers (the tool, the project, the person), and the tool shows which layer each value came from. |
+| Content gate | `harness content check` | Keeps a person's private terms out of what is published. The terms live only on their machine and are never printed. |
+| Selftest | `harness selftest` | 517 controls. Each check is shown to pass on good input, fail on bad input, and say "error" when it cannot judge. |
 
-Everything else in `HARNESS_DESIGN.md` §5 is not started.
+The full list, with options, is in [docs/COMMANDS.md](docs/COMMANDS.md).
+
+## Try it
 
 ```sh
-harness/bin/harness selftest
-harness/bin/harness validate findings/*.json --rules research-lane     # one call = claim registry across lanes
-harness/bin/harness validate .harness/log/*.jsonl --rules evidence-log
-harness/bin/harness log start --model claude-opus-5-5 --goal "..." --usage session=0 --usage weekly=33 --usage google:weekly=15
-harness/bin/harness gate docs/tasks/001-x.md --worktree ../wt-001 --json > /tmp/g.json
-harness/bin/harness log attempt --gate-json /tmp/g.json --attempt 1 --engine claude-code-agent --outcome retry
-harness/bin/harness log end --usage session=20 --usage weekly=35 --deliverable harness/ --concurrent "none known"
-harness/bin/harness scoreboard
-harness/bin/harness registry                                           # what can run here, and the check
-harness/bin/harness registry sync                                      # after editing a committed registry layer
-harness/bin/harness config show project                                # every setting, with the layer it came from
-harness/bin/harness config check                                       # all config names, personal-layer rules included
-harness/bin/harness content check harness/                             # private terms in the tracked files under harness/
-harness/bin/harness content check --history                            # the whole checkout, and all git holds for every branch and tag
-harness/bin/harness gate docs/tasks/001-x.md --worktree ../wt-001             # from the main checkout
-harness/bin/harness lint                                               # every spec in docs/tasks/, and the lane files
-harness/bin/harness lint docs/tasks/004-a.md docs/tasks/005-b.md --parallel   # before running two tasks at once
+git clone <this repository's URL> countersign
+cd countersign
+bin/harness                 # lists the commands
+bin/harness selftest        # 517 controls, about three minutes
 ```
 
-Hooks are opt-in per project through `.harness/project.json` (defaults in `harness/policy/project.json`; a personal `~/.config/harness/project.json` may change `notify` and raise a `mode`, nothing else); the settings entry is `"$CLAUDE_PROJECT_DIR"/harness/bin/harness hook post-tool-use-validate` on `PostToolUse` with matcher `Write|Edit`. Modes `off`, `report`, `enforce`; the mapping is in `docs/harness/CONTRACTS.md` §2.5. FAIL and ERROR also go to the hook's `notify` channels: `file` (`.harness/notes/hooks.jsonl`), `mac` (banner), `push` (asks the model to push to the user's devices).
+To use it from another project, install it and run `harness` there:
 
-Exit codes: 0 PASS, 1 FAIL, 3 ERROR (D15). A gate wrapping a tool translates the tool's codes, or its spec states a `gate.exit_map` (D43; pytest and ruff maps in `CONTRACTS.md` §2.2). The last line printed is the result line, `PASS|FAIL|ERROR <gate-name>: <text>`; up to 40 detail lines precede it (`--max-findings 0` prints all).
+```sh
+uv tool install .           # from the clone; or: python -m pip install .
+harness config check        # in your project: every setting and where it came from
+```
 
-## Layout
+An installed copy carries the tool, not its controls. The selftest runs from a clone.
 
-- `bin/harness`: entry point.
-- `harnesslib/validate.py`: the rule engine. Keywords are listed in its docstring; `id`, `message` and `severity` on a schema node label its findings so a control can assert the exact reason.
-- `harnesslib/result.py`: exit codes and the result-line parser (with the legacy forms).
-- `harnesslib/spec.py`: reads a task spec's `harness-spec` block (only what `gate` needs).
-- `harnesslib/lint.py`: `harness lint` (B3), and owner of the `lint` config name: its checks and what a personal layer may change (only tighten). Check ids in its docstring.
-- `harnesslib/gate.py`: the gate runner, and owner of the `gate` config name: the environment allowlist and the output cap, and what a personal layer may change (only narrow them).
-- `harnesslib/strictjson.py`: JSON as the standard defines it, no NaN or Infinity (I03, RV); every place the harness reads JSON a person or worker wrote uses it.
-- `harnesslib/log.py`: the evidence-log writer (`harness log`): common fields, identity file, session file, order and rule checks under a file lock.
-- `harnesslib/registry.py`: the registry (`harness registry`): checks, guard fields for personal layers (D63), subagent rendering. Contract: `docs/harness/CONTRACTS.md` §6.
-- `harnesslib/config.py`: the config loader (`harness config`): the three layers, the merge with each value's layer, the ownership rule, and leaving out a personal layer that breaks a rule. Contract: `docs/harness/CONTRACTS.md` §7.
-- `harnesslib/project.py`: owner of `project.json`: its checks and what a personal layer may change.
-- `harnesslib/content.py`: `harness content` and owner of the `content` config name (D96 (D8)): how a term matches, what is read, and the rule that a term is never printed.
-- `policy/`: the harness layer of each config name (`content.json`, `gate.json`, `registry.json`, `project.json`, `lint.json`); `policy/lane-prompt.md`: the default lane prompt.
-- `harnesslib/scoreboard.py`: reads every log; definitions in its docstring and D36.
-- `harnesslib/hook.py`: the hook adapter (`adapt`, verdict to hook output) and the hooks built on it.
-- `harnesslib/selftest.py`: runs every case in `fixtures/<group>/`: `positive[-slug]/` must PASS, `negative-<slug>/` must FAIL and `error-<slug>/` must ERROR, each with `expect.json`'s `reason_contains` in the output. Group kinds (`validate-*`, `hook-*`, `module` for in-memory checks, gate scripts) are described in its docstring.
-- `rules/*.json`: rule sets. Adding a family's record format is a new file here plus its fixtures; no engine change.
-- `fixtures/`: controls. A rule set is not built until `harness selftest` passes them.
+## State
+
+Version 0.1.0. This is the core of a tool built and used inside a private lab repository, imported here as one commit.
+
+What has been run, and what has not:
+
+| Check | Result |
+|---|---|
+| `bin/harness selftest`, macOS, Python 3.13 | 517 controls pass |
+| `bin/harness selftest`, macOS, Python 3.11 | 517 controls pass |
+| Install into a fresh Python 3.11 environment (`uv pip install .`) | the command runs and finds its packaged settings |
+| Linux | not run yet; CI runs it on every push |
+| Windows | not run; not supported yet |
+
+Known gaps: the contracts and design documents the code's comments point to are not published here yet; the settings check accepts a setting name it does not know; the launcher that starts a worker, judges it and records the review in one command is designed but not built.
+
+## How it was checked
+
+Each part of the tool was reviewed by a model from a different vendor than the one that wrote it, and each reviewer's findings were checked against the code before anything was changed. The fixes made after the latest reviews, and this repository's packaging change, have not been reviewed yet. The content gate has a mutation proof: 82 deliberate breakages, each of which turns the expected controls red. Those records are in the lab repository and will be published here with the documents.
