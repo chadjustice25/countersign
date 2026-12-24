@@ -18,4 +18,4 @@ Six mutations were added to `proofs/content-gate-gaps-mutations.py`, one for eac
 
 - The reviewer suggested numbering two places that read alike. They are counted, not numbered.
 - `staged_exclude` also reads the harness's own configuration as staged when the harness lies inside the repository being checked. No control covers that case: the shipped configuration excludes nothing.
-- **No outside reviewer has read these fixes.**
+- An outside reviewer read these fixes later the same day and blocked them: `2026-12-23-content-gate-gaps-second_verification.md`. `staged_exclude` was removed as a result.

@@ -6,7 +6,9 @@ information, so it lives only in the personal layer, `~/.config/harness/content.
 HARNESS_CONFIG_HOME), which is never committed. This command looks for the terms and says where
 each was found by file, line and the term's number in that list. It never prints a term: where a
 path holds one, the path is printed with `<term N>` in its place, and where terms overlap or touch
-there, all of them are covered by one mark. A character that is not printable is written as an
+there, all of them are covered by one mark. Covering takes no account of the case of any letter;
+a letter written as other characters (an accent apart from its letter) is not covered. Two places
+that then read alike are numbered. A character that is not printable is written as an
 escape. No message names this machine's path to a layer: a home folder may itself be private.
 
 `content.json`, in the three layers of `harness config`:
@@ -19,8 +21,9 @@ escape. No message names this machine's path to a layer: a home folder may itsel
   exclude  harness and project layers only. A list of path patterns (as fnmatch, on the path from
            the root with `/`; `*` crosses folders) that are not read. A personal layer cannot
            add one: skipping a file is a project change, made in a commit that is reviewed. So in a
-           git checkout a pattern counts only once it is staged: one that is on disk alone is an ERROR,
-           since the next commit would hold the file and not the reason it was skipped.
+           git checkout the patterns must be the project's own, in a content.json that is staged just
+           as it is on disk. Anything else is an ERROR, a change to its notes that is not staged
+           included: the next commit could hold the file and not the reason it was skipped.
   notes    free text. `harness config show content` prints neither the terms nor the notes.
 
 What is read, in a git checkout: every file git tracks under the root (or under the paths given),
@@ -32,7 +35,8 @@ at, not followed. Each file's own path is read as well. Files git does not track
 root that is not a git checkout is walked instead (`.git` folders skipped; a link to a folder is
 read as a link). A path given is taken from the current directory and must be under the root, with
 no link among the folders on the way to it. git is run on the repository at the root, whatever
-GIT_DIR and the like say. A submodule is another repository: it is
+GIT_DIR and the like say; only an index git made in that repository's own folder, as it does for
+a hook of `git commit -a` or of a commit of some paths, is followed, since the commit is made of it. A submodule is another repository: it is
 an ERROR unless a committed layer excludes it. Reading nothing is an ERROR, never a PASS.
 
 With --history, what git holds is read as well, each object once: every commit (author, committer,
@@ -82,7 +86,6 @@ from typing import Any, Dict, Iterator, List, Optional, Set, Tuple
 
 from harnesslib import config
 from harnesslib import result as r
-from harnesslib import strictjson
 from harnesslib.config import Finding
 
 # `harness config show` prints how many values these hold, never the values. The notes are a person's own
@@ -109,14 +112,43 @@ REF_SETS = ("--all", "--branches", "--tags", "--remotes")
 OBJECT_NAME = re.compile(rb"[0-9a-f]{40}( |$)")
 
 
-def git_env() -> Dict[str, str]:
+@functools.lru_cache(maxsize=None)
+def commit_index(root: str) -> Optional[str]:
+    """The index GIT_INDEX_FILE names, when it lies in the git folder of the checkout at root; else None.
+
+    git makes one there for `git commit -a`, `-p` or with paths, and names it to the hook: that index, not the usual
+    one, is what the commit will hold. One that lies elsewhere is another repository's and is not followed."""
+    named = os.environ.get("GIT_INDEX_FILE")
+    if not named:
+        return None
+    found = []
+    for ask in ("--show-toplevel", "--absolute-git-dir"):
+        try:
+            p = subprocess.run(["git", "-C", root, "rev-parse", ask], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                               stdin=subprocess.DEVNULL, env=clean_env())
+        except OSError:
+            return None
+        if p.returncode != 0:
+            return None
+        found.append(os.fsdecode(p.stdout[:-1]))
+    top, folder = found
+    full = os.path.join(top, named)  # git takes a relative one from the top of the checkout
+    return full if os.path.realpath(os.path.dirname(full)) == os.path.realpath(folder) else None
+
+
+def clean_env() -> Dict[str, str]:
     return dict({k: v for k, v in os.environ.items() if k not in GIT_DROPPED}, **GIT_ENV)
+
+
+def git_env(root: str) -> Dict[str, str]:
+    index = commit_index(root)
+    return dict(clean_env(), GIT_INDEX_FILE=index) if index else clean_env()
 
 
 def git(root: str, *args: str) -> Tuple[int, bytes]:
     try:
         p = subprocess.run(["git", "-C", root] + list(args), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                           stdin=subprocess.DEVNULL, env=git_env())
+                           stdin=subprocess.DEVNULL, env=git_env(root))
     except OSError:
         return 127, b""
     return p.returncode, p.stdout
@@ -218,9 +250,9 @@ class Term:
         flags = 0 if exact else re.IGNORECASE
         self.pattern = re.compile(body, flags)
         # For covering a term in what is printed: every place it starts, overlapping ones too, and inside a longer
-        # word or in the other case as well. `word` and `case_sensitive` say what is a finding; neither makes a term
-        # fit to print.
-        self.every = re.compile(b"(?=(" + plain + b"))", re.IGNORECASE)
+        # word or in the other case as well, of any letter (so on text, not bytes). `word` and `case_sensitive` say
+        # what is a finding; neither makes a term fit to print.
+        self.every = re.compile("(?=(" + re.escape(text) + "))", re.IGNORECASE)
 
 
 class Hit:
@@ -250,9 +282,8 @@ def masked(text: str, terms: List[Term]) -> str:
     as one, under the lowest number among them: nothing of a longer term shows beside a shorter one.
     A term that ends in `/` is covered too where the text stops just short of that `/`: a folder's
     path is printed without one, and all but the last character of a term would be the term."""
-    data = text.encode("utf-8", "surrogateescape")
-    reach = data if data.endswith(b"/") else data + b"/"
-    spans = sorted((m.start(1), min(m.end(1), len(data)), t.number) for t in terms for m in t.every.finditer(reach))
+    reach = text if text.endswith("/") else text + "/"
+    spans = sorted((m.start(1), min(m.end(1), len(text)), t.number) for t in terms for m in t.every.finditer(reach))
     out, at, i = [], 0, 0
     while i < len(spans):
         start, end, number = spans[i]
@@ -260,10 +291,10 @@ def masked(text: str, terms: List[Term]) -> str:
         while i < len(spans) and spans[i][0] <= end:
             end, number = max(end, spans[i][1]), min(number, spans[i][2])
             i += 1
-        out.append(data[at:start] + b"<term %d>" % number)
+        out.append(text[at:start] + "<term %d>" % number)
         at = end
-    out.append(data[at:])
-    return printable(b"".join(out).decode("utf-8", "replace"))
+    out.append(text[at:])
+    return printable("".join(out).encode("utf-8", "surrogateescape").decode("utf-8", "replace"))
 
 
 def scan(data: bytes, terms: List[Term]) -> Iterator[Tuple[int, int]]:
@@ -372,28 +403,35 @@ def from_root(root: str, p: str) -> Optional[str]:
     return None
 
 
-def staged_exclude(root: str, loaded: Any) -> List[str]:
-    """The `exclude` in effect were each committed layer that lies under the root read as it is staged.
+def exclude_is_staged(root: str, loaded: Any) -> bool:
+    """Whether the `exclude` in effect is the project's own, in a content.json that is staged just as it is on disk.
 
-    One that is not staged, or not as JSON, gives none. A layer from outside the root (the harness's own, where it
-    is installed elsewhere) is not this repository's to stage, and is taken as it was read."""
-    value: Any = None
-    for layer in loaded.layers:
-        if layer["layer"] == "personal":
-            continue
-        # the project's own path is not resolved: behind a link it is not a file git tracks here, so it gives none
-        path = layer["path"] if layer["layer"] == "project" else os.path.realpath(layer["path"])
-        rel = os.path.relpath(path, root).replace(os.sep, "/")
-        data = loaded.data.get(layer["layer"], {})
-        if layer["layer"] == "project" or not (rel.startswith("../") or os.path.isabs(rel)):
-            code, out = git(root, "cat-file", "blob", ":./" + rel)
-            try:
-                data = strictjson.loads(out.decode("utf-8")) if code == 0 else {}
-            except ValueError:
-                data = {}
-        if isinstance(data, dict) and "exclude" in data:
-            value = data["exclude"]
-    return value if isinstance(value, list) else []
+    The two are compared as bytes (but for line ends), and the staged one is not read as settings: whatever a second
+    reader let through that the first refuses (a key written twice, a list of terms) would be an exclusion nobody
+    checked. A link, a file in a merge conflict and one git does not track are not staged files."""
+    if "exclude" not in loaded.data.get("project", {}):
+        return False  # the harness's own layer: no commit of this project shows it
+    rel = ".harness/content.json"
+    code, out = git(root, "ls-files", "-s", "-z", "--", rel)
+    entry = re.fullmatch(rb"100(?:644|755) ([0-9a-f]+) 0\t[^\0]*\0", out) if code == 0 else None
+    if entry is None:
+        return False
+    code, staged = git(root, "cat-file", "blob", entry.group(1).decode())
+    disk = on_disk(root, rel, rel)
+    return code == 0 and disk is not None and disk.replace(b"\r\n", b"\n") == staged.replace(b"\r\n", b"\n")
+
+
+def tell_apart(hits: List[Hit]) -> None:
+    """Numbers the places that are printed alike once their terms are covered, in both forms of output."""
+    places: Dict[str, List[str]] = {}
+    for h in hits:
+        held = places.setdefault(h.where, [])
+        if h.place not in held:
+            held.append(h.place)
+    for h in hits:
+        held = places[h.where]
+        if len(held) > 1:
+            h.where += f" (place {held.index(h.place) + 1} of {len(held)})"
 
 
 def check_tree(root: str, paths: List[str], terms: List[Term], exclude: List[str]) -> Tuple[List[Hit], int, int]:
@@ -476,7 +514,7 @@ def objects(root: str, shas: List[str]) -> Iterator[Tuple[str, bytes, bytes]]:
         names.seek(0)
         try:
             p = subprocess.Popen(["git", "-C", root, "cat-file", "--batch"], stdin=names, stdout=subprocess.PIPE,
-                                 stderr=subprocess.DEVNULL, env=git_env())
+                                 stderr=subprocess.DEVNULL, env=git_env(root))
         except OSError:
             raise ContentError("git could not be started")
         assert p.stdout is not None
@@ -768,13 +806,10 @@ def main(argv: List[str]) -> int:
                     f"{config.layer_label('content', 'personal')} [no-terms]", [], {})
     exclude = list(loaded.effective.get("exclude") or [])
     try:
-        if exclude and checkout_root(root) is not None:
-            staged = staged_exclude(root, loaded)
-            unstaged = sum(1 for pattern in exclude if pattern not in staged)
-            if unstaged:
-                raise ContentError(f"{unstaged} pattern(s) in `exclude` are on disk and not staged, so the next commit would hold "
-                                   "files that were skipped here and not the reason. Stage the project's content.json "
-                                   "(`git add .harness/content.json`), or take them out [exclude-not-staged]")
+        if exclude and checkout_root(root) is not None and not exclude_is_staged(root, loaded):
+            raise ContentError(f"{len(exclude)} pattern(s) in `exclude` are not in a project content.json that is staged as it is "
+                               "on disk, so the next commit could hold files that were skipped here and not the reason. Stage it "
+                               "(`git add .harness/content.json`), or take the patterns out [exclude-not-staged]")
         hits, read, skipped = check_tree(root, args.paths, terms, exclude)
         commits = 0
         if args.history:
@@ -786,6 +821,8 @@ def main(argv: List[str]) -> int:
         return done(r.ERROR, str(exc), [], {})
     scope = f"{read} file(s)" + (f", {skipped} excluded" if skipped else "") + \
         (f", {commits} commit(s)" if args.history else "")
+    places = len({(h.where, h.place) for h in hits})
+    tell_apart(hits)
     extra = {"files": read, "excluded": skipped, "commits": commits if args.history else None,
              "terms": len(terms), "hits": [h.obj() for h in hits]}
     if not hits:
@@ -793,7 +830,6 @@ def main(argv: List[str]) -> int:
     tally: Dict[str, int] = {}
     for h in hits:
         tally[h.id] = tally.get(h.id, 0) + 1
-    places = len({(h.where, h.place) for h in hits})
     found = len({h.term for h in hits})
     return done(r.FAIL, f"{len(hits)} hit(s) of {found} term(s) in {places} place(s), in {scope}: "
                 + ", ".join(f"{k} x{v}" for k, v in sorted(tally.items())), [h.text() for h in hits], extra)

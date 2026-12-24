@@ -1,0 +1,29 @@
+{
+ "argv": [
+  "check"
+ ],
+ "git": true,
+ "env": {
+  "GIT_INDEX_FILE": "<tmp>/project/.git/next-index"
+ },
+ "steps": [
+  {
+   "git": [
+    "read-tree",
+    "--index-output=.git/next-index",
+    "HEAD"
+   ]
+  },
+  {
+   "write": {
+    ".harness/content.json": "{\"exclude\": [\"new.txt\"]}\n"
+   }
+  },
+  {
+   "git": [
+    "add",
+    "-A"
+   ]
+  }
+ ]
+}
