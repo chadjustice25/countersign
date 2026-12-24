@@ -24,4 +24,4 @@ A change to the `notes` of a project's `content.json` that is not staged is now 
 ## Not done
 
 - A letter written as two characters (an accent apart from its letter) is not covered in print. The opening text says so.
-- **No outside reviewer has read this version.**
+- An outside reviewer read this version the same evening and blocked it again. That review covers the contract branch too, so its record is with it: `2026-12-23-both-branches_verification.md`, on `docs/contract-and-guide`.

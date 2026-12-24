@@ -223,15 +223,15 @@ def read_layer(name: str, layer: str, path: str) -> Dict[str, Any]:
     hook = once if getattr(owner(name), "CONFIG_PRIVATE", ()) else None
     try:
         with open(path, encoding="utf-8") as fh:
-            data = strictjson.loads(fh.read(), object_pairs_hook=hook)  # no NaN or Infinity: `config show --json` writes what it read
+            text = fh.read()
+        strictjson.shallow(text)  # before anything that recurses: the parser, the merge, the checks
+        data = strictjson.loads(text, object_pairs_hook=hook)  # no NaN or Infinity: `config show --json` writes what it read
     except OSError as exc:
         raise LoadError(f"cannot read {layer} {name}.json {path}: {exc.strerror}")
     except KeyTwice:  # JSON keeps the last, so a setting written twice would be half ignored and say nothing
         raise LoadError(f"{layer} {name}.json {path} names a key twice in one object; only the last would count, so keep one [key-twice]")
     except strictjson.TooLarge:  # its message repeats the number as written, and a private layer's text is private
         raise LoadError(f"{layer} {name}.json {path} is not valid JSON: a number in it is too large to be a finite number")
-    except RecursionError:  # Python's own report would print where the harness is installed, line by line
-        raise LoadError(f"{layer} {name}.json {path} is not valid JSON for this reader: it is nested too deeply")
     except ValueError as exc:  # where it stops, or `NaN` or `Infinity` by name: never what the layer itself holds
         raise LoadError(f"{layer} {name}.json {path} is not valid JSON: {exc}")
     if not isinstance(data, dict):

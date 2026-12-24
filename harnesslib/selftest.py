@@ -1001,6 +1001,9 @@ def run_content(case_dir: str, tmp: str, expect: Dict[str, object]) -> Run:
                 for rel in step["remove"]:
                     if not step.get("if_there") or os.path.lexists(os.path.join(root, *str(rel).split("/"))):
                         os.remove(os.path.join(root, *str(rel).split("/")))
+            elif "rmdir" in step:
+                for rel in step["rmdir"]:
+                    os.rmdir(os.path.join(root, *str(rel).split("/")))
             elif "commit" in step:
                 commit(str(step["commit"]))
             elif "git" in step or "git_fails" in step:  # git_fails: a merge that stops on a conflict

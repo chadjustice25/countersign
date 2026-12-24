@@ -56,27 +56,41 @@ MUTATIONS = {
         'reach = text if text.endswith("/") else text + "/"', "reach = text",
         {"error-path-given-term-ends-in-slash", "negative-history-path-term-ends-in-slash"}),
     "a term inside a longer word is shown": (
-        'self.every = re.compile("(?=(" + re.escape(text) + "))", re.IGNORECASE)', 'self.every = re.compile("(?=(" + (r"(?<![A-Za-z0-9_])%s(?![A-Za-z0-9_])" if word else "%s") % re.escape(text) + "))", re.IGNORECASE)',
-        {"negative-other-case-of-an-accented-letter-in-a-shown-path", "negative-two-paths-shown-alike",
-         "negative-word-inside-a-word-in-a-shown-path"}),
+        'self.every = re.compile("(?=(" + re.escape(self.folded) + "))")', 'self.every = re.compile("(?=(" + (r"(?<![A-Za-z0-9_])%s(?![A-Za-z0-9_])" if word else "%s") % re.escape(self.folded) + "))")',
+        {"negative-other-case-of-an-accented-letter-in-a-shown-path", "negative-lower-case-of-two-characters-in-a-shown-path",
+         "negative-place-number-already-in-a-name", "negative-two-paths-shown-alike", "negative-word-inside-a-word-in-a-shown-path"}),
     "a term in the other case is shown": (
-        'self.every = re.compile("(?=(" + re.escape(text) + "))", re.IGNORECASE)', 'self.every = re.compile("(?=(" + re.escape(text) + "))", flags)',
-        {"negative-other-case-in-a-shown-path", "negative-other-case-of-an-accented-letter-in-a-shown-path"}),
+        "for part in letter.casefold():", "for part in letter:",
+        {"negative-place-number-already-in-a-name", "negative-term-in-path", "negative-other-case-of-an-accented-letter-in-a-shown-path"}),
     "only an ASCII letter is covered in the other case": (
-        'self.every = re.compile("(?=(" + re.escape(text) + "))", re.IGNORECASE)', 'self.every = re.compile("(?=(" + re.escape(text) + "))", re.IGNORECASE | re.ASCII)',
+        "for part in letter.casefold():", "for part in letter.casefold() if letter.isascii() else letter:",
         {"negative-other-case-of-an-accented-letter-in-a-shown-path"}),
+    "a term's own accented letters are taken as written": (
+        "self.folded = text.casefold()", 'self.folded = "".join(c.casefold() if c.isascii() else c for c in text)',
+        {"negative-other-case-of-an-accented-letter-in-a-shown-path", "negative-lower-case-of-two-characters-in-a-shown-path"}),
+    "a letter is matched by its place, not by what it folds to": (
+        "self.folded = text.casefold()", 'self.folded = "".join(c.casefold()[0] for c in text)',
+        {"negative-lower-case-of-two-characters-in-a-shown-path"}),
+    "a place's number may repeat a name": (
+        "            while name in used:", "            while False:", {"negative-place-number-already-in-a-name"}),
+    "an index elsewhere is passed over": (
+        "        if index_elsewhere(root):", "        if False:", {"error-index-elsewhere"}),
+    "an index elsewhere is always refused": (
+        "    return not other or os.path.realpath(other) == folder", "    return True", {"negative-git-environment"}),
+    "a folder's one file counts as the staged settings": (
+        're.escape(rel.encode()) + rb"\\0"', 'rb"[^\\0]*\\0"', {"error-exclude-staged-under-a-folder-of-that-name"}),
     "two places shown alike are not numbered": (
-        "    tell_apart(hits)\n", "", {"negative-two-paths-shown-alike"}),
+        "    tell_apart(hits)\n", "", {"negative-two-paths-shown-alike", "negative-place-number-already-in-a-name"}),
     "the JSON drops a second place shown alike": (
         '"hits": [h.obj() for h in hits]', '"hits": [h.obj() for h in hits if "(place 2" not in h.where]',
         {"negative-two-paths-shown-alike"}),
     "two places shown alike are one": (
-        "{(h.where, h.place, h.line or 0,", "{(h.where, h.line or 0,", {"negative-two-paths-shown-alike"}),
+        "{(h.where, h.place, h.line or 0,", "{(h.where, h.line or 0,", {"negative-two-paths-shown-alike", "negative-place-number-already-in-a-name"}),
     "an exclusion counts before it is staged": (
         "and not exclude_is_staged(root, loaded):", "and False:",
         {"error-exclude-in-untracked-config", "error-exclude-not-staged", "error-exclude-in-the-harness-layer",
          "error-exclude-staged-with-a-key-twice", "error-exclude-staged-with-terms", "error-exclude-staged-as-a-link",
-         "error-exclude-not-in-the-index-of-the-commit"}),
+         "error-exclude-not-in-the-index-of-the-commit", "error-exclude-staged-under-a-folder-of-that-name"}),
     "no exclusion counts": (
         "and not exclude_is_staged(root, loaded):", "and True:", {"positive-exclude-staged", "positive-submodule-excluded"}),
     "the harness's own layer may exclude": (
@@ -92,9 +106,10 @@ MUTATIONS = {
         "    index = commit_index(root)\n", "    index = None\n",
         {"error-exclude-not-in-the-index-of-the-commit", "negative-term-in-the-index-of-the-commit"}),
     "any index named is followed": (
-        "return full if os.path.realpath(os.path.dirname(full)) == os.path.realpath(folder) else None", "return full", {"negative-git-environment"}),
-    "a layer nested too deeply ends in Python's own report": (
-        "    except RecursionError:", "    except KeyTwice:", {"error-project-layer-nested-too-deeply"}, "config.py"),
+        "return index if index and os.path.realpath(os.path.dirname(index)) == folder else None", "return index",
+        {"error-index-elsewhere", "negative-git-environment"}),
+    "how deep a layer nests is not looked at": (
+        "        strictjson.shallow(text)", "        pass", {"error-project-layer-nested-too-deeply", "error-project-layer-objects-nested-too-deeply"}, "config.py"),
     "a tag's encoding is not read": (
         'other_encodings(data, f"tag {short}", terms)', "[]", {"negative-history-tag-in-named-encoding"}),
     "the bytes as stored are not read beside a named encoding": (
