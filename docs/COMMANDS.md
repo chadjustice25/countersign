@@ -17,7 +17,7 @@ Every command the tool has, the step of the build that added it, and its state; 
 | `harness scoreboard [--json]` | B2 | built; sessions and usage, D19 pace, first-try pass rate, gate ERROR rate, kills, null-field flags |
 | `harness selftest [group]` | B0, extended in B1 and B2 | built; rule sets, gate scripts, hooks, `harness log`, scoreboard, plus the CLI-vs-adapter cross-check |
 
-`harness route`, `harness estimate` and `harness checkpoint` are designed and not built: each answers ERROR, exit 3.
+`harness route`, `harness estimate` and `harness checkpoint` are designed and not built: each is an unknown command, exit 3.
 
 Examples, as run in a project that uses the tool; the files they name are that project's. A first run that works from an empty folder is in [GUIDE.md](GUIDE.md) §2.
 
