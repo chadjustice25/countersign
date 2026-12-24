@@ -43,7 +43,8 @@ MUTATIONS = {
         {"error-history-shallow-edge-named-elsewhere"}),
     "a named encoding is not read": (
         "    for name in encodings:\n        try:\n", "    for name in ():\n        try:\n",
-        {"error-history-encoding-not-its-bytes", "negative-history-message-in-named-encoding"}),
+        {"error-history-encoding-not-its-bytes", "negative-history-message-in-named-encoding",
+         "negative-history-tag-in-named-encoding"}),
     "an encoding not read here is passed over": (
         "            if not READ_ENCODINGS.match(known):\n", "            if not READ_ENCODINGS.match(known):\n                continue\n",
         {"error-history-encoding-not-readable", "error-history-encoding-read-otherwise-by-git"}),
@@ -55,8 +56,23 @@ MUTATIONS = {
         'reach = data if data.endswith(b"/") else data + b"/"', "reach = data",
         {"error-path-given-term-ends-in-slash", "negative-history-path-term-ends-in-slash"}),
     "a term inside a longer word is shown": (
-        'self.every = re.compile(b"(?=(" + plain + b"))", flags)', 'self.every = re.compile(b"(?=(" + body + b"))", flags)',
-        {"negative-word-inside-a-word-in-a-shown-path"}),
+        'self.every = re.compile(b"(?=(" + plain + b"))", re.IGNORECASE)', 'self.every = re.compile(b"(?=(" + body + b"))", re.IGNORECASE)',
+        {"negative-two-paths-shown-alike", "negative-word-inside-a-word-in-a-shown-path"}),
+    "a term in the other case is shown": (
+        'self.every = re.compile(b"(?=(" + plain + b"))", re.IGNORECASE)', 'self.every = re.compile(b"(?=(" + plain + b"))", flags)',
+        {"negative-other-case-in-a-shown-path"}),
+    "two places shown alike are one": (
+        "{(h.where, h.place, h.line or 0,", "{(h.where, h.line or 0,", {"negative-two-paths-shown-alike"}),
+    "an exclusion counts before it is staged": (
+        "            if unstaged:\n", "            if False:\n", {"error-exclude-in-untracked-config", "error-exclude-not-staged"}),
+    "a staged exclusion is not seen": (
+        'data = strictjson.loads(out.decode("utf-8")) if code == 0 else {}', "data = {}",
+        {"positive-exclude-staged", "positive-submodule-excluded"}),
+    "a tag's encoding is not read": (
+        'other_encodings(data, f"tag {short}", terms)', "[]", {"negative-history-tag-in-named-encoding"}),
+    "the bytes as stored are not read beside a named encoding": (
+        "numbers = {n for _, n in scan(text, terms)}", "numbers = set() if encodings else {n for _, n in scan(text, terms)}",
+        {"negative-history-utf-8-under-another-name"}),
     "a number too large is repeated": (
         "    except strictjson.TooLarge:", "    except KeyTwice:", {"error-personal-layer-number-too-large"}, "config.py"),
 }

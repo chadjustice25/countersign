@@ -1,0 +1,4 @@
+{
+ "verdict": "ERROR",
+ "reason_contains": "[exclude-not-staged]"
+}

@@ -18,7 +18,9 @@ escape. No message names this machine's path to a layer: a home folder may itsel
            Numbered from 1 in the order written.
   exclude  harness and project layers only. A list of path patterns (as fnmatch, on the path from
            the root with `/`; `*` crosses folders) that are not read. A personal layer cannot
-           add one: skipping a file is a project change, made in a commit that is reviewed.
+           add one: skipping a file is a project change, made in a commit that is reviewed. So in a
+           git checkout a pattern counts only once it is staged: one that is on disk alone is an ERROR,
+           since the next commit would hold the file and not the reason it was skipped.
   notes    free text. `harness config show content` prints neither the terms nor the notes.
 
 What is read, in a git checkout: every file git tracks under the root (or under the paths given),
@@ -39,15 +41,16 @@ so is a binary one, every full path a commit held (a term of several folders is 
 later removed), every annotated tag, and the name of every ref. The default is every branch and
 tag, local and remote-tracking, and HEAD; `--range` narrows it to a commit or a range such as
 `A..B`, and `--range=--all` adds the other refs (notes, the stash). A range with no commit in it
-is an ERROR. A range gives the commits and the files it adds; each of its commits' folders is read
+is an ERROR. The names of all refs are read whatever the range. A range gives the commits and the files it adds; each of its commits' folders is read
 whole all the same, so a path made of a folder kept from before the range is still found. A file
 whose content was there before the range is not read again under a name the range gives it: check
 the whole history, not a range, before a repository is made public. A file still in the tree is
 then reported twice: as the file, and as history. A commit or tag that names an encoding for its
 text is read as its bytes and as that text. The encodings read are UTF-8 and those of one byte a
-letter (ASCII, ISO-8859, Windows-125x, KOI8); any other is an ERROR, and so are bytes that are no
+letter (ASCII, ISO-8859, Windows-125x, KOI8-R, -T and -U); any other is an ERROR, and so are bytes that are no
 letter in the one named. Replaced objects and grafts are not followed, and a shallow clone is an
-ERROR, as is a clone that lacks an object it is asked for: what is not here cannot be read.
+ERROR, as is a clone that lacks an object it is asked for: what is not here cannot be read. Only a
+repository that names its objects by SHA-1 (git's default) has its history read; one that uses SHA-256 is an ERROR.
 
 A term is looked for as the bytes it has in UTF-8. In a file kept in an encoding that writes its
 letters otherwise, such as UTF-16, it is not found.
@@ -60,7 +63,7 @@ personal-not-allowed.
 
 Result line `PASS|FAIL|ERROR content: ...`; exit 0 PASS, 1 FAIL (a term was found, or a committed
 layer holds terms), 3 ERROR (nothing could be judged: no terms in effect, the config is wrong or
-cannot be read, the arguments were not understood, a path given does not exist, nothing was read,
+cannot be read, an exclusion is not staged, the arguments were not understood, a path given does not exist, nothing was read,
 a submodule, a shallow clone, git failed).
 """
 from __future__ import annotations
@@ -79,6 +82,7 @@ from typing import Any, Dict, Iterator, List, Optional, Set, Tuple
 
 from harnesslib import config
 from harnesslib import result as r
+from harnesslib import strictjson
 from harnesslib.config import Finding
 
 # `harness config show` prints how many values these hold, never the values. The notes are a person's own
@@ -214,13 +218,16 @@ class Term:
         flags = 0 if exact else re.IGNORECASE
         self.pattern = re.compile(body, flags)
         # For covering a term in what is printed: every place it starts, overlapping ones too, and inside a longer
-        # word as well. `word` says what is a finding; it never makes a term fit to print.
-        self.every = re.compile(b"(?=(" + plain + b"))", flags)
+        # word or in the other case as well. `word` and `case_sensitive` say what is a finding; neither makes a term
+        # fit to print.
+        self.every = re.compile(b"(?=(" + plain + b"))", re.IGNORECASE)
 
 
 class Hit:
-    def __init__(self, fid: str, where: str, term: int, line: Optional[int] = None):
-        self.id, self.where, self.term, self.line = fid, where, term, line
+    """One finding. `where` is what is printed, with terms covered, so two places can read alike there;
+    `place` is the path or name as it is, which tells them apart. It is never printed."""
+    def __init__(self, fid: str, where: str, term: int, line: Optional[int] = None, place: str = ""):
+        self.id, self.where, self.term, self.line, self.place = fid, where, term, line, place
 
     def text(self) -> str:
         at = f"{self.where}:{self.line}" if self.line is not None else self.where
@@ -365,6 +372,30 @@ def from_root(root: str, p: str) -> Optional[str]:
     return None
 
 
+def staged_exclude(root: str, loaded: Any) -> List[str]:
+    """The `exclude` in effect were each committed layer that lies under the root read as it is staged.
+
+    One that is not staged, or not as JSON, gives none. A layer from outside the root (the harness's own, where it
+    is installed elsewhere) is not this repository's to stage, and is taken as it was read."""
+    value: Any = None
+    for layer in loaded.layers:
+        if layer["layer"] == "personal":
+            continue
+        # the project's own path is not resolved: behind a link it is not a file git tracks here, so it gives none
+        path = layer["path"] if layer["layer"] == "project" else os.path.realpath(layer["path"])
+        rel = os.path.relpath(path, root).replace(os.sep, "/")
+        data = loaded.data.get(layer["layer"], {})
+        if layer["layer"] == "project" or not (rel.startswith("../") or os.path.isabs(rel)):
+            code, out = git(root, "cat-file", "blob", ":./" + rel)
+            try:
+                data = strictjson.loads(out.decode("utf-8")) if code == 0 else {}
+            except ValueError:
+                data = {}
+        if isinstance(data, dict) and "exclude" in data:
+            value = data["exclude"]
+    return value if isinstance(value, list) else []
+
+
 def check_tree(root: str, paths: List[str], terms: List[Term], exclude: List[str]) -> Tuple[List[Hit], int, int]:
     """Hits in the files under root, how many files were read, and how many were excluded."""
     cwd_paths = []
@@ -390,12 +421,12 @@ def check_tree(root: str, paths: List[str], terms: List[Term], exclude: List[str
             seen[rel] = any(fnmatch.fnmatchcase(rel, pat) for pat in exclude)
             if not seen[rel]:
                 for _, number in scan(rel.encode("utf-8", "surrogateescape"), terms):
-                    hits.append(Hit("private-term-path", masked(rel, terms), number))
+                    hits.append(Hit("private-term-path", masked(rel, terms), number, place=rel))
         return not seen[rel]
 
-    def lines(data: bytes, where: str) -> None:
+    def lines(data: bytes, where: str, rel: str) -> None:
         for line, number in scan(data, terms):
-            hits.append(Hit("private-term", where, number, line))
+            hits.append(Hit("private-term", where, number, line, rel))
 
     entries = staged_files(root, cwd_paths, terms)
     if entries is None:
@@ -405,7 +436,7 @@ def check_tree(root: str, paths: List[str], terms: List[Term], exclude: List[str
                 data = on_disk(root, rel, shown)
                 if data is None:
                     raise ContentError(f"cannot read {shown}: it is no longer there")
-                lines(data, shown)
+                lines(data, shown, rel)
     else:
         holders: Dict[str, List[str]] = {}
         for rel, mode, sha in entries:
@@ -420,17 +451,17 @@ def check_tree(root: str, paths: List[str], terms: List[Term], exclude: List[str
                 shown = masked(rel, terms)
                 disk = on_disk(root, rel, shown)
                 if disk == data or (disk is not None and disk.replace(b"\r\n", b"\n") == data):
-                    lines(disk, shown)  # the same but for line ends (git on Windows): one report, not two
+                    lines(disk, shown, rel)  # the same but for line ends (git on Windows): one report, not two
                 elif disk is None:
-                    lines(data, f"{shown} (staged, not on disk)")
+                    lines(data, f"{shown} (staged, not on disk)", rel)
                 else:
-                    lines(disk, shown)
-                    lines(data, f"{shown} (staged)")
+                    lines(disk, shown, rel)
+                    lines(data, f"{shown} (staged)", rel)
     read = sum(1 for excluded in seen.values() if not excluded)
     skipped = len(seen) - read
     if not read:
         raise ContentError(f"no file was read ({skipped} excluded), so nothing was judged [nothing-read]")
-    once = {(h.where, h.line or 0, h.term, h.id): h for h in hits}  # a merge under way lists one path three times
+    once = {(h.where, h.place, h.line or 0, h.term, h.id): h for h in hits}  # a merge under way lists one path three times
     return [once[k] for k in sorted(once)], read, skipped
 
 
@@ -627,7 +658,8 @@ def check_history(root: str, rev_range: Optional[str], terms: List[Term]) -> Tup
         raise ContentError("git for-each-ref failed; the names of the branches and tags cannot be listed")
     for name in out.split(b"\n"):
         for number in sorted({n for _, n in scan(name, terms)}):
-            hits.append(Hit("private-term-history", f"ref {masked(name.decode('utf-8', 'surrogateescape'), terms)}", number))
+            hits.append(Hit("private-term-history", f"ref {masked(name.decode('utf-8', 'surrogateescape'), terms)}", number,
+                            place=name.decode("utf-8", "surrogateescape")))
     commits = 0
     roots: List[str] = []
     trees: Trees = {}
@@ -664,7 +696,8 @@ def check_history(root: str, rev_range: Optional[str], terms: List[Term]) -> Tup
             if found:
                 shown = masked(full.rstrip(b"/").decode("utf-8", "surrogateescape"), terms)
                 for number in found:
-                    hits.append(Hit("private-term-history", f"history path {shown} (tree {tree[:10]}{note})", number))
+                    hits.append(Hit("private-term-history", f"history path {shown} (tree {tree[:10]}{note})", number,
+                                    place=full.decode("utf-8", "surrogateescape")))
     # Every full path a commit held, so a term of several folders is found in a path that was later removed.
     # A term already in the folder above was reported there, once, and is not repeated for all it holds.
     names(roots, "")
@@ -733,8 +766,16 @@ def main(argv: List[str]) -> int:
     if not terms:
         return done(r.ERROR, "no terms in effect, so nothing can be judged: list them in the personal layer, "
                     f"{config.layer_label('content', 'personal')} [no-terms]", [], {})
+    exclude = list(loaded.effective.get("exclude") or [])
     try:
-        hits, read, skipped = check_tree(root, args.paths, terms, list(loaded.effective.get("exclude") or []))
+        if exclude and checkout_root(root) is not None:
+            staged = staged_exclude(root, loaded)
+            unstaged = sum(1 for pattern in exclude if pattern not in staged)
+            if unstaged:
+                raise ContentError(f"{unstaged} pattern(s) in `exclude` are on disk and not staged, so the next commit would hold "
+                                   "files that were skipped here and not the reason. Stage the project's content.json "
+                                   "(`git add .harness/content.json`), or take them out [exclude-not-staged]")
+        hits, read, skipped = check_tree(root, args.paths, terms, exclude)
         commits = 0
         if args.history:
             more, commits = check_history(root, args.rev_range, terms)
@@ -752,7 +793,7 @@ def main(argv: List[str]) -> int:
     tally: Dict[str, int] = {}
     for h in hits:
         tally[h.id] = tally.get(h.id, 0) + 1
-    places = len({h.where for h in hits})
+    places = len({(h.where, h.place) for h in hits})
     found = len({h.term for h in hits})
     return done(r.FAIL, f"{len(hits)} hit(s) of {found} term(s) in {places} place(s), in {scope}: "
                 + ", ".join(f"{k} x{v}" for k, v in sorted(tally.items())), [h.text() for h in hits], extra)
