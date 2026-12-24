@@ -1,0 +1,90 @@
+from check import *
+def users():
+    setup()
+    put(home/'registry.json',dict(providers={'openrouter':dict(balance=dict(max_age_days=14,reserve_usd=2))}))
+    run(start+' --balance openrouter=25 --usage openai/fern:session=9')
+    run('log end --usage openai/fern:session=10 --concurrent none')
+    os.environ['HARNESS_NOW']='2026-12-23T14:10:00Z'
+    run(start+' --actor Wren --session-id abcdef12 --usage openai/bloom:session=94 --balance openrouter=1')
+    run('scoreboard',select=pick('Wren','Pavo','openai:session','openrouter:balance','scoreboard:'))
+    os.environ['HARNESS_NOW']='2026-12-31T14:10:00Z'
+    run('scoreboard',select=pick('openai:session','openrouter:balance'))
+def pools():
+    setup()
+    def model(p):return dict(id='frost',provider=p,status='active',efforts=[],choose='policy')
+    put(project/'registry.json',dict(providers={'aqua':dict(enabled=True,billing='metered',spend_needs_approval=True,balance=dict(reserve_usd=2)),'mist':dict(enabled=True,billing='metered',spend_needs_approval=True,balance=dict(reserve_usd=2))},models=dict(fern=model('aqua'),ice=model('mist'))))
+    run('config check registry',select=end)
+    run(start+' --balance aqua=4')
+    g=dict(task_id='001-moss',gate='pond',verdict='FAIL',reason='frost',duration_ms=2)
+    put('fail.json',g)
+    os.environ['HARNESS_NOW']='2026-12-23T14:01:00Z'
+    a='log attempt --gate-json fail.json --engine swim --outcome retry --attempt 1 --model-reported frost --cost-basis metered --spend-usd 3'
+    run(a)
+    rec=dict(record_type='attempt',task_id='001-moss',attempt=1,engine='swim',model_reported='frost',usage=dict(source='unavailable'),cost=dict(basis='metered',spend_usd=3),gate=dict(verdict='FAIL',reason='frost',duration_ms=2),outcome='retry',kill_rule=None,same_error_as_previous=None,coached_instead_of_killed=False)
+    append('metered',rec)
+    run('scoreboard',select=pick('aqua:balance','scoreboard:'))
+    append('task',task(model='frost',provider='aqua'))
+    run('scoreboard',select=pick('aqua:balance','scoreboard:','frost low'))
+    run('log end --usage aqua/sprig:weekly=11 --concurrent none')
+    os.environ.update(HARNESS_SESSION_ID='feed2345',HARNESS_NOW='2026-12-23T14:02:00Z')
+    run(start)
+    append('task2',task(model='frost',provider='mist'))
+    run('scoreboard',select=pick('aqua:balance','scoreboard:','frost low'))
+    (project/'registry.json').rename(project/'pool.json')
+    (project/'registry.json').symlink_to('pool.json')
+    run(a)
+def errors():
+    setup()
+    run(start)
+    run('log reading --usage openai/mist:session=95')
+    run('log override --provider openai --window session --reason bloom')
+    run('log override --provider openai --window weekly --reason bloom --until 2027-01-05T16:00Z')
+    run('log reading --usage openai/mist:session=94@20:00')
+    for i,v in enumerate(['ERROR','FAIL','FAIL','ERROR']):
+        g=dict(task_id='001-moss',gate='pond',verdict=v,reason='frost',duration_ms=2)
+        put('fail.json',g)
+        run('log attempt --gate-json fail.json --engine swim --outcome retry --attempt '+str(i+1))
+    run('scoreboard',select=pick('gates:','effort unknown','scoreboard:'))
+    run('log end --concurrent none',select=end)
+    run('log end --usage aqua/sprig:weekly=11',select=end)
+    run('log end --usage aqua/sprig:weekly=11 --concurrent none')
+    run('log reading --usage aqua/sprig:weekly=15')
+def records():
+    setup()
+    run(start)
+    q=dict(record_type='estimate',estimate_id='sprig',task_ids=[],agents=0,expected_tokens_floor=-1,basis='',approved_by=None,approved_at='2026-12-23T14:00+0000')
+    append('estimate',q)
+    d=dict(record_type='decision',decision_id='pool',kind='pond',primitive='yesno',question_sha256='abc',options=[],answer='yes',probabilities=None,lobe='ice',fallbacks_used=-2,latency_ms=5,cost={'basis':'plan'},outcome=None,outcome_source=None)
+    append('decision',d)
+    append('decision2',d|dict(question_sha256='a'*64))
+    a=dict(record_type='attempt',task_id='001-moss',attempt=1,engine='swim',model_reported=None,usage=dict(source='unavailable'),cost=dict(basis='plan'),gate=dict(verdict='FAIL',reason='frost',duration_ms=2,signature='ABCDEF1234567890'),outcome='retry',kill_rule=None,same_error_as_previous=None,same_error_count=0,coached_instead_of_killed=False)
+    append('attempt',a)
+    append('review',dict(record_type='review',task_id='001-moss',reviewer=dict(person=None,agent=None,model=None,provider=None),writer_provider=None,tier='P0',minutes=None,corrections=-2))
+    q=task(); q['routing']['model_id']=[]
+    q['routing']['effort']=42
+    append('task',q)
+    run('validate --rules evidence-log '+str(next((project/'log').glob('*.jsonl'))))
+def sync():
+    setup()
+    dest=Path('.claude/agents/harness-sonnet-high.md')
+    put(dest,'reed\n')
+    run('registry sync',select=pick('FAIL registry','hand-written'))
+    dest.chmod(0o200)
+    try:run('registry sync',select=end)
+    finally:dest.chmod(0o600)
+    print(dest.read_text().splitlines()[:2])
+    dest.parent.chmod(0o300)
+    try:run('registry sync',select=end)
+    finally:dest.parent.chmod(0o700)
+def metadata():
+    for k in ['checkpoint','route','estimate','--help','log --help','gate --help','validate --help','content check --help']:
+        run(k,select=lambda x: '\n'.join(x.splitlines()[:4]))
+    for f in ['docs/evidence/content-gate-2026-12-17.md','docs/evidence/mapping-run-2026-10-23/BRIEF.md','docs/HARNESS_DESIGN.md','docs/tasks','findings','harness','AGENTS.md','checks/simulator.sh','docs/reviews','docs/ROUTE_A_RUNBOOK.md','docs/ROUTING.md']:
+        print(f,(S/f).exists())
+    files=list((S/'fixtures').glob('*/*/expect.json'))
+    print(len(files),'expectations,',sum(not json.loads(f.read_text()).get('reason_contains') for f in files),'without reason_contains')
+    print('workflows')
+    for f in (S/'.github/workflows').glob('*'):
+        print(f.name,[x.strip() for x in f.read_text().splitlines() if re.search('push:|workflow_dispatch:|pull_request|harness gate|fetch-depth|run: python bin/harness selftest|cancel-in-progress',x)])
+    print('checkpoint',re.findall('^## .*$',(S/'docs/CONTRACTS.md').read_text().split('# Checkpoint:')[1].split('```')[0],re.M))
+if __name__=='__main__':globals()[sys.argv[1]]()
