@@ -1,0 +1,20 @@
+{
+ "argv": [
+  "check",
+  "--history"
+ ],
+ "git": true,
+ "steps": [
+  {
+   "git": [
+    "-c",
+    "i18n.commitEncoding=zebrafish",
+    "commit",
+    "-q",
+    "--allow-empty",
+    "-m",
+    "more"
+   ]
+  }
+ ]
+}

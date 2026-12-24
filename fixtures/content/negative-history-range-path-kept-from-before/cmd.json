@@ -1,0 +1,32 @@
+{
+ "argv": [
+  "check",
+  "--history",
+  "--range",
+  "HEAD~2..HEAD"
+ ],
+ "git": true,
+ "steps": [
+  {
+   "git": [
+    "mv",
+    "before",
+    "zebrafish"
+   ]
+  },
+  {
+   "commit": "moved"
+  },
+  {
+   "git": [
+    "rm",
+    "-q",
+    "-r",
+    "zebrafish"
+   ]
+  },
+  {
+   "commit": "removed"
+  }
+ ]
+}

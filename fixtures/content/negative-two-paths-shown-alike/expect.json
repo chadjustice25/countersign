@@ -1,0 +1,7 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "2 hit(s) of 1 term(s) in 2 place(s)",
+ "output_contains": [
+  "error X<term 1>.md:1: term 2 [private-term]"
+ ]
+}
