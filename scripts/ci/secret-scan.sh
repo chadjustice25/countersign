@@ -61,9 +61,16 @@ scan)
   version=$(pin gitleaks.version) || exit 3
   have=$("$bin" version 2>/dev/null | tr -d 'v[:space:]')
   [ "$have" = "$version" ] || error "gitleaks $have is not the pinned $version: update $cfg or the binary, so the pre-commit hook and CI agree"
-  commits=$(git -C "$repo" rev-list --all --count 2>/dev/null || echo "?")
+  # "full history" is said only of a history that is all here
+  [ "$(git -C "$repo" rev-parse --is-shallow-repository 2>/dev/null)" = false ] \
+    || error "$repo is a shallow clone, so its older commits are not here to read: git fetch --unshallow"
+  commits=$(git -C "$repo" rev-list --all --count 2>/dev/null) || error "git could not list the commits of $repo"
+  [ "$commits" -gt 0 ] || error "$repo has no commit, so nothing was scanned"
   # gitleaks reads REPO/.gitleaksignore itself (control positive-ignored-fingerprint)
-  "$bin" git --redact --no-banner --exit-code 10 \
+  # Without --diff-merges git log shows no change for a merge commit, so what a merge itself adds would go unread.
+  # Against the first parent a merge shows all it brought in: a finding from a merged branch is listed for the merge too,
+  # and a false positive there needs a line of its own in .gitleaksignore.
+  "$bin" git --log-opts="--all --full-history --diff-merges=first-parent" --redact --no-banner --exit-code 10 \
     --report-format json --report-path "$work/report.json" "$repo" >"$work/out.txt" 2>&1
   rc=$?
   case $rc in

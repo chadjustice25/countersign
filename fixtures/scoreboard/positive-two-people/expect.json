@@ -1,0 +1,59 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "PASS scoreboard",
+ "output_contains": [
+  "google:session (Alex): 90%",
+  "google:session (Remy): 10%",
+  "openrouter:balance (Alex): $1 read",
+  "openrouter:balance (Remy): $25 read"
+ ],
+ "json": [
+  [
+   [
+    "pace",
+    "google:session (Alex)",
+    "fan_out_stopped"
+   ],
+   true
+  ],
+  [
+   [
+    "pace",
+    "google:session (Alex)",
+    "overridden"
+   ],
+   "<missing>"
+  ],
+  [
+   [
+    "pace",
+    "google:session (Remy)",
+    "fan_out_stopped"
+   ],
+   false
+  ],
+  [
+   [
+    "pace",
+    "google:session"
+   ],
+   "<missing>"
+  ],
+  [
+   [
+    "pace",
+    "openrouter:balance (Alex)",
+    "stopped"
+   ],
+   true
+  ],
+  [
+   [
+    "pace",
+    "openrouter:balance (Remy)",
+    "stopped"
+   ],
+   false
+  ]
+ ]
+}

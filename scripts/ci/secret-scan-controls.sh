@@ -46,7 +46,20 @@ fp=$("${GITLEAKS_BIN:-gitleaks}" git --no-banner --redact --exit-code 0 --report
 printf '%s\n' "$fp" >"$work/leak/.gitleaksignore"
 check positive-ignored-fingerprint 0 "PASS secret-scan: no leaks" "$scan" scan "$work/leak"
 
+# negative: a key that only the merge commit itself adds
+newrepo "$work/merge"
+main=$(git -C "$work/merge" symbolic-ref --short HEAD)
+git -C "$work/merge" checkout -q -b side && printf 'side\n' >"$work/merge/side.txt" && commit "$work/merge" "side"
+git -C "$work/merge" checkout -q "$main" && printf 'main\n' >"$work/merge/main.txt" && commit "$work/merge" "main"
+git -C "$work/merge" merge -q --no-ff --no-commit side >/dev/null 2>&1
+printf 'aws_access_key_id = %s\n' "$key" >"$work/merge/config.ini" && commit "$work/merge" "merge side"
+check negative-key-in-merge 1 "FAIL secret-scan: 1 finding(s) (rules: aws-access-token)" "$scan" scan "$work/merge"
+
 # errors: the scan could not judge
+git init -q "$work/empty"
+check error-no-commit 3 "has no commit" "$scan" scan "$work/empty"
+git clone -q --depth 1 "file://$work/leak" "$work/shallow"
+check error-shallow 3 "is a shallow clone" "$scan" scan "$work/shallow"
 mkdir -p "$work/notrepo"
 check error-not-a-repo 3 "is not a git repository" "$scan" scan "$work/notrepo"
 sed 's/"version": "[^"]*"/"version": "0.0.0"/' "$here/secret-scan.json" >"$work/pins-old.json"

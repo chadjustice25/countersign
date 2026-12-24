@@ -1,0 +1,11 @@
+{
+ "argv": [
+  "sync"
+ ],
+ "write": {
+  ".claude/agents/harness-sonnet-medium.md": "a person's own file\n"
+ },
+ "modes": {
+  ".claude/agents/harness-sonnet-medium.md": "200"
+ }
+}

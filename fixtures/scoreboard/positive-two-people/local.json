@@ -1,0 +1,22 @@
+{
+ "providers": {
+  "google": {
+   "enabled": true,
+   "plan": "pro",
+   "pace": {
+    "windows": {
+     "session": {
+      "stop_pct": 85
+     }
+    }
+   },
+   "at_limit": "stop"
+  },
+  "openrouter": {
+   "enabled": true,
+   "balance": {
+    "reserve_usd": 2
+   }
+  }
+ }
+}

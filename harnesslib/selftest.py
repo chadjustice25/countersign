@@ -787,9 +787,9 @@ def run_registry(case_dir: str, tmp: str, expect: Dict[str, object]) -> Run:
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     write_files(root, cmd.get("write") or {})  # type: ignore[arg-type]  # written here: a case keeps no .claude/ path
     modes = {os.path.join(root, *str(rel).split("/")): int(str(m), 8) for rel, m in (cmd.get("modes") or {}).items()}  # type: ignore[union-attr]
+    before = snapshot_tree(root)  # before the modes: a case's file may be one that cannot be read
     for path, mode in modes.items():  # e.g. a folder sync may not write in, as a sandbox refuses one
         os.chmod(path, mode)
-    before = snapshot_tree(root)
     try:
         p = subprocess.run([sys.executable, HARNESS_BIN, "registry"] + list(cmd["argv"]) + ["--root", root],  # type: ignore[arg-type]
                            cwd=tmp, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)

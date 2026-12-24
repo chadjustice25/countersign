@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "reset-unknown: when anthropic:session next resets is unknown"
+}

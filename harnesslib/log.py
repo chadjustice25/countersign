@@ -13,7 +13,7 @@ Kinds:
             own key's cap, use and expiry from the provider (D69; the person runs it, D68 (6))
   override  override: --provider, --window, --reason, on the person's word only (D65); it
             expires at the window's next reset: weekly and daily from the registry, rolling
-            from the reset given with its latest reading; --until HH:MM or an ISO time sets
+            from the reset given with that person's latest reading; --until HH:MM or an ISO time sets
             an earlier end, or the end of a window whose reset is unknown (a rolling window's
             is then at most its hours from now)
   append    any record type, as a JSON object (--record FILE, or stdin)
@@ -416,12 +416,13 @@ def all_records(root: str) -> List[Dict[str, Any]]:
     return out
 
 
-def latest_reset_reported(records: List[Dict[str, Any]], provider: str, window: str) -> Optional[datetime]:
-    """The reset given with the latest reading of a window, if that reading gave one."""
+def latest_reset_reported(records: List[Dict[str, Any]], actor: str, provider: str, window: str) -> Optional[datetime]:
+    """The reset given with this person's latest reading of a window, if that reading gave one: another's plan resets
+    at its own time."""
     latest: Optional[Tuple[str, Optional[str]]] = None
     for rec in records:
         for u in rec.get("plan_usage") or []:
-            if isinstance(u, dict) and u.get("provider") == provider and u.get("window") == window \
+            if rec.get("actor") == actor and isinstance(u, dict) and u.get("provider") == provider and u.get("window") == window \
                     and (latest is None or str(rec.get("ts")) >= latest[0]):
                 latest = (str(rec.get("ts")), u.get("resets_at"))
     try:
@@ -445,7 +446,7 @@ def build_override(s: Session, args: argparse.Namespace, existing: List[Dict[str
                        f"{'; it has ' + ', '.join(sorted(wins)) if wins else ''}{why}")
     w = wins[args.window]
     if w.get("kind") == "rolling":
-        reset = latest_reset_reported(all_records(s.root) + existing, args.provider, args.window)
+        reset = latest_reset_reported(all_records(s.root) + existing, s.actor, args.provider, args.window)
         reset = reset if reset and reset > s.now else None
         limit = s.now + timedelta(hours=w["hours"]) if registry.is_number(w.get("hours")) else None
         source = "the reset reported with its latest reading"
