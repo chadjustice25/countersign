@@ -1,6 +1,7 @@
 #!/bin/sh
 # Secret scan of the staged changes before every commit (D47).
 # Enable once per clone:  git config core.hooksPath scripts/git-hooks
+# It uses the gitleaks that is installed and does not check its version; CI uses the pinned one.
 # Fails closed: if gitleaks is missing, the commit stops (D45's rule for
 # enforcing guards). Override one commit, deliberately: git commit --no-verify
 

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Secret scan of a repository's full history (D75): the backstop for a pre-commit scan that was
-# skipped (git commit --no-verify) or never installed. Same gitleaks and .gitleaksignore as the
-# pre-commit hook (D47). Gate contract (CONTRACTS.md §2): exit 0 PASS, 1 FAIL, 3 ERROR; the last
+# skipped (git commit --no-verify) or never installed. Same .gitleaksignore as the
+# pre-commit hook (D47), and a gitleaks of the pinned version. Gate contract (CONTRACTS.md §2): exit 0 PASS, 1 FAIL, 3 ERROR; the last
 # line is "PASS|FAIL|ERROR secret-scan: ...". Findings are printed redacted: rule, file, line and
 # commit only, never the secret.
 #

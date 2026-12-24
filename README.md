@@ -12,11 +12,11 @@ Python 3.11 or later. The tool imports nothing outside the standard library. Bui
 
 | Part | Command | What it is for |
 |---|---|---|
-| Work orders | `harness lint` | A task is a Markdown file with a small header: what it owns, what it must not touch, its gate. Lint checks the header's fields, compares some of them with the prose, and checks the required sections and that the done-when lines name a command. Two tasks that own the same files get a warning, or an error when you ask to run them at once (`--parallel`). |
+| Work orders | `harness lint` | A task is a Markdown file with a small header: what it owns, what it must not touch, its gate. Lint checks the header's fields, compares some of them with the prose, and checks the required sections and that each done-when line has something in backticks. Two tasks that own the same files get a warning, or an error when you ask to run them at once (`--parallel`). |
 | Gates | `harness gate` | Runs the task's gate against the worker's folder and gives one of three answers: PASS, FAIL, or ERROR ("could not judge"). It refuses a work order or a gate program that sits inside the worker's folder. It does not follow what the gate program then reads: a gate written as an interpreter plus a script the worker can edit is not caught, so keep the gate and what it loads out of the worker's reach. |
 | Evidence log | `harness log`, `harness scoreboard` | Appends one record at a time (session start and end, task, attempt, review, usage reading), each checked against the record rules. The rules check what a record says, not who wrote it or whether it is the only one. The scoreboard reads the records back: first-try pass rate, how often a gate could not judge, plan usage. |
 | Registry | `harness registry` | Which providers, models and plans this machine's settings name, and which lanes those settings allow. It reads settings; it does not test a sign-in. |
-| Settings | `harness config` | The tool's five settings files each come from three layers (the tool, the project, the person). `harness config show` prints every value with the layer it came from. |
+| Settings | `harness config` | The tool's five settings files each come from three layers (the tool, the project, the person). `harness config show` prints the values in effect, each with the layer it came from (private terms are counted, not shown). |
 | Content gate | `harness content check` | Looks for a person's private terms in the files a repository tracks and, when asked (`--history`), in everything git holds. The terms live only on their machine and are never printed. It finds only the terms it is given, skips what the project excludes, folds case for ASCII letters only, and has to be run before publishing to be of use. |
 | Selftest | `harness selftest` | 541 cases. Each has a verdict it must reach (pass on good input, fail on bad input, or "error" when it cannot judge) and, for all but twelve, text the reason must contain. |
 
@@ -50,7 +50,7 @@ Version 0.1.0. This is the core of a tool built and used inside a private lab re
 | `bin/harness selftest`, macOS, Python 3.11 | 541 pass |
 | `bin/harness selftest`, Linux (GitHub's runners), Python 3.11 and 3.13 | all pass; run on every push |
 | Install into a fresh Python 3.11 environment (`uv pip install .`) | the command runs and finds its packaged settings |
-| Secret scan of the whole history with a pinned gitleaks (`scripts/ci/secret-scan.sh`) | no leaks; it has seven controls of its own; run on every push |
+| Secret scan of the whole history with a pinned gitleaks (`scripts/ci/secret-scan.sh`) | no leaks; it has ten controls of its own; run on every push |
 | Windows | not run; not supported yet |
 
 Known gaps: the launcher described above; the design document and the decision log that the contract and the code's comments point to are not published here; a settings file may hold a key the tool does not know and is told nothing; an installed copy cannot run the selftest.
