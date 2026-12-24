@@ -933,7 +933,7 @@ def case_terms(personal: str, project: str) -> List[str]:
             continue
         try:
             data = json.loads(raw)
-        except ValueError:
+        except (ValueError, RecursionError):
             data = None
         if committed:
             found = list(strings(data.get("terms") if isinstance(data, dict) else None, set()))

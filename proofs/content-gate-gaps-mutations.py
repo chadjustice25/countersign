@@ -53,21 +53,48 @@ MUTATIONS = {
     "bytes that are no letter are passed over": (
         "text.decode(name).encode", 'text.decode(name, "replace").encode', {"error-history-encoding-not-its-bytes"}),
     "a term's last / is not reached for": (
-        'reach = data if data.endswith(b"/") else data + b"/"', "reach = data",
+        'reach = text if text.endswith("/") else text + "/"', "reach = text",
         {"error-path-given-term-ends-in-slash", "negative-history-path-term-ends-in-slash"}),
     "a term inside a longer word is shown": (
-        'self.every = re.compile(b"(?=(" + plain + b"))", re.IGNORECASE)', 'self.every = re.compile(b"(?=(" + body + b"))", re.IGNORECASE)',
-        {"negative-two-paths-shown-alike", "negative-word-inside-a-word-in-a-shown-path"}),
+        'self.every = re.compile("(?=(" + re.escape(text) + "))", re.IGNORECASE)', 'self.every = re.compile("(?=(" + (r"(?<![A-Za-z0-9_])%s(?![A-Za-z0-9_])" if word else "%s") % re.escape(text) + "))", re.IGNORECASE)',
+        {"negative-other-case-of-an-accented-letter-in-a-shown-path", "negative-two-paths-shown-alike",
+         "negative-word-inside-a-word-in-a-shown-path"}),
     "a term in the other case is shown": (
-        'self.every = re.compile(b"(?=(" + plain + b"))", re.IGNORECASE)', 'self.every = re.compile(b"(?=(" + plain + b"))", flags)',
-        {"negative-other-case-in-a-shown-path"}),
+        'self.every = re.compile("(?=(" + re.escape(text) + "))", re.IGNORECASE)', 'self.every = re.compile("(?=(" + re.escape(text) + "))", flags)',
+        {"negative-other-case-in-a-shown-path", "negative-other-case-of-an-accented-letter-in-a-shown-path"}),
+    "only an ASCII letter is covered in the other case": (
+        'self.every = re.compile("(?=(" + re.escape(text) + "))", re.IGNORECASE)', 'self.every = re.compile("(?=(" + re.escape(text) + "))", re.IGNORECASE | re.ASCII)',
+        {"negative-other-case-of-an-accented-letter-in-a-shown-path"}),
+    "two places shown alike are not numbered": (
+        "    tell_apart(hits)\n", "", {"negative-two-paths-shown-alike"}),
+    "the JSON drops a second place shown alike": (
+        '"hits": [h.obj() for h in hits]', '"hits": [h.obj() for h in hits if "(place 2" not in h.where]',
+        {"negative-two-paths-shown-alike"}),
     "two places shown alike are one": (
         "{(h.where, h.place, h.line or 0,", "{(h.where, h.line or 0,", {"negative-two-paths-shown-alike"}),
     "an exclusion counts before it is staged": (
-        "            if unstaged:\n", "            if False:\n", {"error-exclude-in-untracked-config", "error-exclude-not-staged"}),
-    "a staged exclusion is not seen": (
-        'data = strictjson.loads(out.decode("utf-8")) if code == 0 else {}', "data = {}",
-        {"positive-exclude-staged", "positive-submodule-excluded"}),
+        "and not exclude_is_staged(root, loaded):", "and False:",
+        {"error-exclude-in-untracked-config", "error-exclude-not-staged", "error-exclude-in-the-harness-layer",
+         "error-exclude-staged-with-a-key-twice", "error-exclude-staged-with-terms", "error-exclude-staged-as-a-link",
+         "error-exclude-not-in-the-index-of-the-commit"}),
+    "no exclusion counts": (
+        "and not exclude_is_staged(root, loaded):", "and True:", {"positive-exclude-staged", "positive-submodule-excluded"}),
+    "the harness's own layer may exclude": (
+        '    if "exclude" not in loaded.data.get("project", {}):\n        return False', '    if "exclude" not in loaded.data.get("project", {}):\n        return True',
+        {"error-exclude-in-the-harness-layer"}),
+    "a staged link counts as the file": (
+        'rb"100(?:644|755) (', 'rb"1[02]0(?:000|644|755) (', {"error-exclude-staged-as-a-link"}),
+    "what is staged is not compared": (
+        'return code == 0 and disk is not None and disk.replace(b"\\r\\n", b"\\n") == staged.replace(b"\\r\\n", b"\\n")', "return True",
+        {"error-exclude-not-staged", "error-exclude-staged-with-a-key-twice", "error-exclude-staged-with-terms",
+         "error-exclude-not-in-the-index-of-the-commit"}),
+    "the index of the commit is not followed": (
+        "    index = commit_index(root)\n", "    index = None\n",
+        {"error-exclude-not-in-the-index-of-the-commit", "negative-term-in-the-index-of-the-commit"}),
+    "any index named is followed": (
+        "return full if os.path.realpath(os.path.dirname(full)) == os.path.realpath(folder) else None", "return full", {"negative-git-environment"}),
+    "a layer nested too deeply ends in Python's own report": (
+        "    except RecursionError:", "    except KeyTwice:", {"error-project-layer-nested-too-deeply"}, "config.py"),
     "a tag's encoding is not read": (
         'other_encodings(data, f"tag {short}", terms)', "[]", {"negative-history-tag-in-named-encoding"}),
     "the bytes as stored are not read beside a named encoding": (

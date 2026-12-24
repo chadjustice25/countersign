@@ -230,6 +230,8 @@ def read_layer(name: str, layer: str, path: str) -> Dict[str, Any]:
         raise LoadError(f"{layer} {name}.json {path} names a key twice in one object; only the last would count, so keep one [key-twice]")
     except strictjson.TooLarge:  # its message repeats the number as written, and a private layer's text is private
         raise LoadError(f"{layer} {name}.json {path} is not valid JSON: a number in it is too large to be a finite number")
+    except RecursionError:  # Python's own report would print where the harness is installed, line by line
+        raise LoadError(f"{layer} {name}.json {path} is not valid JSON for this reader: it is nested too deeply")
     except ValueError as exc:  # where it stops, or `NaN` or `Infinity` by name: never what the layer itself holds
         raise LoadError(f"{layer} {name}.json {path} is not valid JSON: {exc}")
     if not isinstance(data, dict):
