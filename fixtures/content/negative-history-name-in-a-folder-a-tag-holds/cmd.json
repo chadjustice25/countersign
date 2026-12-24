@@ -1,0 +1,55 @@
+{
+ "argv": [
+  "check",
+  "--history"
+ ],
+ "git": true,
+ "steps": [
+  {
+   "git": [
+    "branch",
+    "-m",
+    "trunk"
+   ]
+  },
+  {
+   "git": [
+    "checkout",
+    "-q",
+    "-b",
+    "side"
+   ]
+  },
+  {
+   "write": {
+    "zebrafish-plan/notes.txt": "clean\n"
+   }
+  },
+  {
+   "commit": "side"
+  },
+  {
+   "git": [
+    "tag",
+    "keep",
+    "side^{tree}"
+   ]
+  },
+  {
+   "git": [
+    "checkout",
+    "-q",
+    "-f",
+    "trunk"
+   ]
+  },
+  {
+   "git": [
+    "branch",
+    "-q",
+    "-D",
+    "side"
+   ]
+  }
+ ]
+}

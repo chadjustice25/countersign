@@ -1,0 +1,8 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "private-term-history x1",
+ "output_contains": [
+  "history path <term 1>-plan (tree ",
+  ", held by a tag): term 1 [private-term-history]"
+ ]
+}

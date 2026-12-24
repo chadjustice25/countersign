@@ -1,0 +1,7 @@
+{
+ "verdict": "ERROR",
+ "reason_contains": "[encoding]",
+ "output_contains": [
+  "no letter in the encoding it names"
+ ]
+}

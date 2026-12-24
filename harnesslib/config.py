@@ -228,7 +228,9 @@ def read_layer(name: str, layer: str, path: str) -> Dict[str, Any]:
         raise LoadError(f"cannot read {layer} {name}.json {path}: {exc.strerror}")
     except KeyTwice:  # JSON keeps the last, so a setting written twice would be half ignored and say nothing
         raise LoadError(f"{layer} {name}.json {path} names a key twice in one object; only the last would count, so keep one [key-twice]")
-    except ValueError as exc:
+    except strictjson.TooLarge:  # its message repeats the number as written, and a private layer's text is private
+        raise LoadError(f"{layer} {name}.json {path} is not valid JSON: a number in it is too large to be a finite number")
+    except ValueError as exc:  # where it stops, or `NaN` or `Infinity` by name: never what the layer itself holds
         raise LoadError(f"{layer} {name}.json {path} is not valid JSON: {exc}")
     if not isinstance(data, dict):
         raise LoadError(f"{layer} {name}.json {path} is not a JSON object")
