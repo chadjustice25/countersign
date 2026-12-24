@@ -1,0 +1,9 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "3 hit(s) of 1 term(s) in 3 place(s)",
+ "output_contains": [
+  "error x<term 1> (place 1 of 2):1: term 2 [private-term]",
+  "error x<term 1> (place 1 of 2)*:1: term 2 [private-term]",
+  "error x<term 1> (place 2 of 2):1: term 2 [private-term]"
+ ]
+}

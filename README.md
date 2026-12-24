@@ -18,7 +18,7 @@ Python 3.11 or later. The tool imports nothing outside the standard library. Bui
 | Registry | `harness registry` | Which providers, models and plans this machine's settings name, and which lanes those settings allow. It reads settings; it does not test a sign-in. |
 | Settings | `harness config` | The tool's five settings files each come from three layers (the tool, the project, the person). `harness config show` prints the values in effect, each with the layer it came from (private terms are counted, not shown). |
 | Content gate | `harness content check` | Looks for a person's private terms in the files a repository tracks and, when asked (`--history`), in everything git holds. The terms live only on their machine and are never printed. It finds only the terms it is given, skips what the project excludes, folds case for ASCII letters only, and has to be run before publishing to be of use. |
-| Selftest | `harness selftest` | 557 cases. Each has a verdict it must reach (pass on good input, fail on bad input, or "error" when it cannot judge) and, for all but twelve, text the reason must contain. |
+| Selftest | `harness selftest` | 577 cases. Each has a verdict it must reach (pass on good input, fail on bad input, or "error" when it cannot judge) and, for all but twelve, text the reason must contain. |
 
 The full list, with options, is in [docs/COMMANDS.md](docs/COMMANDS.md). What a work order, a gate, a log record and a settings layer must look like is in [docs/CONTRACTS.md](docs/CONTRACTS.md). How the parts are used together, one task from start to merge, is in [docs/GUIDE.md](docs/GUIDE.md).
 
@@ -28,7 +28,7 @@ The full list, with options, is in [docs/COMMANDS.md](docs/COMMANDS.md). What a 
 git clone REPOSITORY-URL countersign
 cd countersign
 bin/harness --help          # lists the commands
-bin/harness selftest        # 557 cases, a few minutes
+bin/harness selftest        # 577 cases, a few minutes
 ```
 
 To use it from another project, install it and run `harness` there:
@@ -46,8 +46,8 @@ Version 0.1.0. This is the core of a tool built and used inside a private lab re
 
 | Check | Result |
 |---|---|
-| `bin/harness selftest`, macOS, Python 3.13 | 557 pass |
-| `bin/harness selftest`, macOS, Python 3.11 | 557 pass |
+| `bin/harness selftest`, macOS, Python 3.13 | 577 pass |
+| `bin/harness selftest`, macOS, Python 3.11 | 577 pass |
 | `bin/harness selftest`, Linux (GitHub's runners), Python 3.11 and 3.13 | all pass; run on every push |
 | Install into a fresh Python 3.11 environment (`uv pip install .`) | the command runs and finds its packaged settings |
 | Secret scan of the whole history with a pinned gitleaks (`scripts/ci/secret-scan.sh`) | no leaks; it has ten controls of its own; run on every push |
@@ -57,6 +57,6 @@ Known gaps: the launcher described above; the design document and the decision l
 
 ## How it was checked
 
-Each part of the tool was reviewed by a model from a different vendor than the one that wrote it, and each reviewer's findings were checked against the code before anything was changed. The content gate has a mutation proof: 82 deliberate breakages, each of which turns the expected controls red. The gaps closed in it on 2026-12-23 have a proof of their own here: `proofs/content-gate-gaps-mutations.py`, 36 breakages. The scoreboard, the log and the registry have one for the faults found that day: `proofs/scoreboard-log-registry-mutations.py`, 23 breakages.
+Each part of the tool was reviewed by a model from a different vendor than the one that wrote it, and each reviewer's findings were checked against the code before anything was changed. The content gate has a mutation proof: 82 deliberate breakages, each of which turns the expected controls red. The gaps closed in it on 2026-12-23 have a proof of their own here: `proofs/content-gate-gaps-mutations.py`, 35 breakages. The scoreboard, the log and the registry have one for the faults found that day: `proofs/scoreboard-log-registry-mutations.py`, 23 breakages.
 
 Most of those records are still in the lab repository, so they are the author's report and cannot be checked from here yet. The first one that can is in [docs/reviews](docs/reviews): the outside review of this repository's packaging and of this README, word for word, with what was done about each finding.

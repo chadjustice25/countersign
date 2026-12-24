@@ -12,6 +12,30 @@ import json
 import math
 from typing import Any
 
+MAX_DEPTH = 100  # settings are a few levels deep; Python's own limit differs by version and ends in a traceback
+
+
+class TooDeep(ValueError):
+    """Lists and objects nested past MAX_DEPTH."""
+
+
+def shallow(text: str) -> None:
+    """Raise TooDeep when text nests past MAX_DEPTH. Reads no further than brackets and strings, and does not recurse."""
+    depth, quoted, skip = 0, False, False
+    for c in text:
+        if skip:
+            skip = False
+        elif quoted:
+            skip, quoted = c == "\\", c != '"'
+        elif c == '"':
+            quoted = True
+        elif c in "[{":
+            depth += 1
+            if depth > MAX_DEPTH:
+                raise TooDeep(f"it is nested more than {MAX_DEPTH} levels deep")
+        elif c in "]}":
+            depth -= 1
+
 
 class TooLarge(ValueError):
     """A number written out that no float can hold. Its message repeats the number as written."""

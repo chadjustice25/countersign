@@ -7,7 +7,8 @@ HARNESS_CONFIG_HOME), which is never committed. This command looks for the terms
 each was found by file, line and the term's number in that list. It never prints a term: where a
 path holds one, the path is printed with `<term N>` in its place, and where terms overlap or touch
 there, all of them are covered by one mark. Covering takes no account of the case of any letter;
-a letter written as other characters (an accent apart from its letter) is not covered. Two places
+a letter written as other characters (an accent apart from its letter) is not covered, apart from
+what its own lower case is written with. Two places
 that then read alike are numbered. A character that is not printable is written as an
 escape. No message names this machine's path to a layer: a home folder may itself be private.
 
@@ -35,8 +36,9 @@ at, not followed. Each file's own path is read as well. Files git does not track
 root that is not a git checkout is walked instead (`.git` folders skipped; a link to a folder is
 read as a link). A path given is taken from the current directory and must be under the root, with
 no link among the folders on the way to it. git is run on the repository at the root, whatever
-GIT_DIR and the like say; only an index git made in that repository's own folder, as it does for
-a hook of `git commit -a` or of a commit of some paths, is followed, since the commit is made of it. A submodule is another repository: it is
+GIT_DIR and the like say; only an index in that repository's own git folder, where git makes one
+for a hook of `git commit -a` or of a commit of some paths, is followed, since the commit is made of it.
+One elsewhere is an ERROR, unless GIT_DIR says it is another repository's. A submodule is another repository: it is
 an ERROR unless a committed layer excludes it. Reading nothing is an ERROR, never a PASS.
 
 With --history, what git holds is read as well, each object once: every commit (author, committer,
@@ -117,23 +119,39 @@ def commit_index(root: str) -> Optional[str]:
     """The index GIT_INDEX_FILE names, when it lies in the git folder of the checkout at root; else None.
 
     git makes one there for `git commit -a`, `-p` or with paths, and names it to the hook: that index, not the usual
-    one, is what the commit will hold. One that lies elsewhere is another repository's and is not followed."""
+    one, is what the commit will hold."""
+    index, folder = named_index(root)
+    return index if index and os.path.realpath(os.path.dirname(index)) == folder else None
+
+
+def index_elsewhere(root: str) -> bool:
+    """Whether GIT_INDEX_FILE names an index outside this checkout's git folder that a commit here could be made of.
+
+    When GIT_DIR names another repository the setting is that one's (its hook called this command), and is not followed."""
+    index, folder = named_index(root)
+    if not index or commit_index(root):
+        return False
+    other = os.environ.get("GIT_DIR")
+    return not other or os.path.realpath(other) == folder
+
+
+@functools.lru_cache(maxsize=None)
+def named_index(root: str) -> Tuple[Optional[str], str]:
+    """The index GIT_INDEX_FILE names and the git folder of the checkout at root; (None, "") without either."""
     named = os.environ.get("GIT_INDEX_FILE")
     if not named:
-        return None
+        return None, ""
     found = []
     for ask in ("--show-toplevel", "--absolute-git-dir"):
         try:
             p = subprocess.run(["git", "-C", root, "rev-parse", ask], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                stdin=subprocess.DEVNULL, env=clean_env())
         except OSError:
-            return None
+            return None, ""
         if p.returncode != 0:
-            return None
+            return None, ""
         found.append(os.fsdecode(p.stdout[:-1]))
-    top, folder = found
-    full = os.path.join(top, named)  # git takes a relative one from the top of the checkout
-    return full if os.path.realpath(os.path.dirname(full)) == os.path.realpath(folder) else None
+    return os.path.join(found[0], named), os.path.realpath(found[1])  # git takes a relative one from the checkout's top
 
 
 def clean_env() -> Dict[str, str]:
@@ -250,9 +268,10 @@ class Term:
         flags = 0 if exact else re.IGNORECASE
         self.pattern = re.compile(body, flags)
         # For covering a term in what is printed: every place it starts, overlapping ones too, and inside a longer
-        # word or in the other case as well, of any letter (so on text, not bytes). `word` and `case_sensitive` say
-        # what is a finding; neither makes a term fit to print.
-        self.every = re.compile("(?=(" + re.escape(text) + "))", re.IGNORECASE)
+        # word or in the other case as well, of any letter. `word` and `case_sensitive` say what is a finding;
+        # neither makes a term fit to print.
+        self.folded = text.casefold()
+        self.every = re.compile("(?=(" + re.escape(self.folded) + "))")
 
 
 class Hit:
@@ -283,7 +302,14 @@ def masked(text: str, terms: List[Term]) -> str:
     A term that ends in `/` is covered too where the text stops just short of that `/`: a folder's
     path is printed without one, and all but the last character of a term would be the term."""
     reach = text if text.endswith("/") else text + "/"
-    spans = sorted((m.start(1), min(m.end(1), len(text)), t.number) for t in terms for m in t.every.finditer(reach))
+    # Letter by letter, with where each came from: one letter can fold to several (`İ` to an `i` and a dot).
+    folded, came_from = [], []
+    for i, letter in enumerate(reach):
+        for part in letter.casefold():
+            folded.append(part)
+            came_from.append(i)
+    spans = sorted((came_from[m.start(1)], min(came_from[m.end(1) - 1] + 1, len(text)), t.number)
+                   for t in terms for m in t.every.finditer("".join(folded)))
     out, at, i = [], 0, 0
     while i < len(spans):
         start, end, number = spans[i]
@@ -413,7 +439,8 @@ def exclude_is_staged(root: str, loaded: Any) -> bool:
         return False  # the harness's own layer: no commit of this project shows it
     rel = ".harness/content.json"
     code, out = git(root, "ls-files", "-s", "-z", "--", rel)
-    entry = re.fullmatch(rb"100(?:644|755) ([0-9a-f]+) 0\t[^\0]*\0", out) if code == 0 else None
+    # the path too: asked for a name that is a folder in the index, git lists what the folder holds
+    entry = re.fullmatch(rb"100(?:644|755) ([0-9a-f]+) 0\t" + re.escape(rel.encode()) + rb"\0", out) if code == 0 else None
     if entry is None:
         return False
     code, staged = git(root, "cat-file", "blob", entry.group(1).decode())
@@ -428,10 +455,16 @@ def tell_apart(hits: List[Hit]) -> None:
         held = places.setdefault(h.where, [])
         if h.place not in held:
             held.append(h.place)
+    used, names = set(places), {}
+    for where, held in places.items():
+        for i, place in enumerate(held if len(held) > 1 else []):
+            name = f"{where} (place {i + 1} of {len(held)})"
+            while name in used:  # a file may be called just that
+                name += "*"
+            used.add(name)
+            names[(where, place)] = name
     for h in hits:
-        held = places[h.where]
-        if len(held) > 1:
-            h.where += f" (place {held.index(h.place) + 1} of {len(held)})"
+        h.where = names.get((h.where, h.place), h.where)
 
 
 def check_tree(root: str, paths: List[str], terms: List[Term], exclude: List[str]) -> Tuple[List[Hit], int, int]:
@@ -806,6 +839,10 @@ def main(argv: List[str]) -> int:
                     f"{config.layer_label('content', 'personal')} [no-terms]", [], {})
     exclude = list(loaded.effective.get("exclude") or [])
     try:
+        if index_elsewhere(root):
+            raise ContentError("GIT_INDEX_FILE names an index outside this repository's git folder, so it cannot be told whether "
+                               "the next commit is made of that one or of the usual one. Take the setting out "
+                               "(`env -u GIT_INDEX_FILE ...`), or keep that index in the git folder [index-elsewhere]")
         if exclude and checkout_root(root) is not None and not exclude_is_staged(root, loaded):
             raise ContentError(f"{len(exclude)} pattern(s) in `exclude` are not in a project content.json that is staged as it is "
                                "on disk, so the next commit could hold files that were skipped here and not the reason. Stage it "

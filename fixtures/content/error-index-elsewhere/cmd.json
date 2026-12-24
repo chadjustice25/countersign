@@ -1,0 +1,9 @@
+{
+ "argv": [
+  "check"
+ ],
+ "git": true,
+ "env": {
+  "GIT_INDEX_FILE": "<tmp>/lane.index"
+ }
+}

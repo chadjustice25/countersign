@@ -6,7 +6,8 @@
  "steps": [
   {
    "write": {
-    "xélandor.md": "quokka-lab\n"
+    "xélandor.md": "quokka-lab\n",
+    "zÉLANDOR.md": "quokka-lab\n"
    }
   },
   {

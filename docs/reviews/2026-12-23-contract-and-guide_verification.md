@@ -27,5 +27,5 @@ Selftest: 557 of 557 controls on Python 3.13 and 3.11, macOS.
 
 ## Not done
 
-- The corrections were written from the report and the code by the same model that wrote the documents. **No outside reviewer has read the corrected documents or these fixes.**
+- An outside reviewer read the corrected documents and these fixes the same evening and blocked them: `2026-12-23-both-branches_verification.md`.
 - The hook's two example files in the guide (§6) were not run inside Claude Code.
