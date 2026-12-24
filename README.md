@@ -12,7 +12,7 @@ Python 3.11 or later. The tool imports nothing outside the standard library. Bui
 
 | Part | Command | What it is for |
 |---|---|---|
-| Work orders | `harness lint` | A task is a Markdown file with a small header: what it owns, what it must not touch, its gate. Lint checks the header's fields, compares some of them with the prose, and checks the required sections and that each done-when line has something in backticks. Two tasks that own the same files get a warning, or an error when you ask to run them at once (`--parallel`). |
+| Work orders | `harness lint` | A task is a Markdown file with a small header: what it owns, what it must not touch, its gate. Lint checks the header's fields, compares some of them with the prose, and checks the required sections and that each done-when bullet starting with `- ` has something in backticks. Two tasks that own the same files get a warning, or an error when you ask to run them at once (`--parallel`). |
 | Gates | `harness gate` | Runs the task's gate against the worker's folder and gives one of three answers: PASS, FAIL, or ERROR ("could not judge"). It refuses a work order or a gate program that sits inside the worker's folder. It does not follow what the gate program then reads: a gate written as an interpreter plus a script the worker can edit is not caught, so keep the gate and what it loads out of the worker's reach. |
 | Evidence log | `harness log`, `harness scoreboard` | Appends one record at a time (session start and end, task, attempt, review, usage reading), each checked against the record rules. The rules check what a record says, not who wrote it or whether it is the only one. The scoreboard reads the records back: first-try pass rate, how often a gate could not judge, plan usage. |
 | Registry | `harness registry` | Which providers, models and plans this machine's settings name, and which lanes those settings allow. It reads settings; it does not test a sign-in. |
@@ -57,6 +57,6 @@ Known gaps: the launcher described above; the design document and the decision l
 
 ## How it was checked
 
-Each part of the tool was reviewed by a model from a different vendor than the one that wrote it, and each reviewer's findings were checked against the code before anything was changed. The content gate has a mutation proof: 82 deliberate breakages, each of which turns the expected controls red. The gaps closed in it on 2026-12-23 have a proof of their own here: `proofs/content-gate-gaps-mutations.py`, 14 breakages.
+Each part of the tool was reviewed by a model from a different vendor than the one that wrote it, and each reviewer's findings were checked against the code before anything was changed. The content gate has a mutation proof: 82 deliberate breakages, each of which turns the expected controls red. The gaps closed in it on 2026-12-23 have a proof of their own here: `proofs/content-gate-gaps-mutations.py`, 36 breakages. The scoreboard, the log and the registry have one for the faults found that day: `proofs/scoreboard-log-registry-mutations.py`, 23 breakages.
 
 Most of those records are still in the lab repository, so they are the author's report and cannot be checked from here yet. The first one that can is in [docs/reviews](docs/reviews): the outside review of this repository's packaging and of this README, word for word, with what was done about each finding.

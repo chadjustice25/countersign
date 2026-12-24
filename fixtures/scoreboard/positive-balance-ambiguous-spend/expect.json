@@ -2,7 +2,7 @@
  "verdict": "PASS",
  "reason_contains": "PASS scoreboard",
  "output_contains": [
-  "1 metered attempt(s) since the reading ran a model that anthropic-api shares with another pool and name no provider: unknown"
+  "1 metered call(s) since the reading may have billed anthropic-api or another pool, and the log does not settle which: unknown"
  ],
  "json": [
   [

@@ -419,12 +419,15 @@ def all_records(root: str) -> List[Dict[str, Any]]:
 def latest_reset_reported(records: List[Dict[str, Any]], actor: str, provider: str, window: str) -> Optional[datetime]:
     """The reset given with this person's latest reading of a window, if that reading gave one: another's plan resets
     at its own time."""
-    latest: Optional[Tuple[str, Optional[str]]] = None
+    from harnesslib.scoreboard import held, parse_ts
+
+    latest: Optional[Tuple[datetime, Optional[str]]] = None
     for rec in records:
-        for u in rec.get("plan_usage") or []:
-            if rec.get("actor") == actor and isinstance(u, dict) and u.get("provider") == provider and u.get("window") == window \
-                    and (latest is None or str(rec.get("ts")) >= latest[0]):
-                latest = (str(rec.get("ts")), u.get("resets_at"))
+        at = parse_ts(rec.get("ts"))
+        for u in held(rec, "plan_usage"):
+            if at and rec.get("actor") == actor and u.get("provider") == provider and u.get("window") == window \
+                    and (latest is None or at >= latest[0]):
+                latest = (at, u.get("resets_at"))
     try:
         return datetime.fromisoformat(latest[1]) if latest and latest[1] else None
     except ValueError:
@@ -568,8 +571,9 @@ def build_attempt(s: Session, args: argparse.Namespace, existing: List[Dict[str,
 
 
 def attempt_pool(s: Session, args: argparse.Namespace, existing: List[Dict[str, Any]], task_id: str) -> Optional[str]:
-    """--provider, checked against the registry. Without it, a metered attempt must have a pool the
-    scoreboard can find: this session's task record names it, or one provider holds the model (D82)."""
+    """The provider a metered attempt billed, written with it so that no later record can move the money: --provider,
+    else what this session's task record names, else the one provider that holds the model (D82). One that cannot be
+    told, or that the registry does not have, is refused. Without a readable registry nothing can be checked."""
     from harnesslib import registry
 
     reg = registry_of(s.root)
@@ -582,13 +586,20 @@ def attempt_pool(s: Session, args: argparse.Namespace, existing: List[Dict[str, 
     task = next((x for x in reversed(existing) if x.get("record_type") == "task" and x.get("task_id") == task_id), {})
     routing = task.get("routing") or {}
     if isinstance(routing.get("provider"), str):
-        return None  # the task record names it; the scoreboard reads it there
+        if reg and routing["provider"] not in (reg.get("providers") or {}):
+            raise BuildError(f"the task record names provider {routing['provider']}, which the registry does not have; "
+                             "name the pool this metered attempt billed with --provider")
+        return routing["provider"]
     model = routing.get("model_id") or args.model_reported
     found = registry.providers_of_model(reg, model)
     if len(found) > 1:
         raise BuildError(f"model {model} is on more than one provider ({', '.join(found)}), so the pool this "
                          f"metered attempt billed cannot be told from the model; name it, e.g. --provider {found[0]} (D82)")
-    return None
+    if reg and not found:
+        raise BuildError("no provider can be told for this metered attempt: the task record names none and "
+                         + (f"the registry does not have model {model}" if model else "no model was given")
+                         + "; name the pool it billed with --provider")
+    return found[0] if found else None
 
 
 def state_text(state: Dict[str, Any], attempt: int) -> str:

@@ -199,7 +199,7 @@ flowchart LR
 - A PASS should say what it checked; `OK` alone is not a receipt, and the runner does not refuse it. The result line is the last line the gate prints: `PASS|FAIL|ERROR <gate>: <text>`.
 - A gate that wraps a tool translates the tool's own codes: pytest 2 to 4 and ruff 2 mean "could not judge", so they become ERROR; pytest 5 (no tests collected) is FAIL.
 - Exit 2 is deliberately unused as a verdict, so a gate's code is never confused with a hook's blocking code.
-- A gate gets a short list of environment variables, not everything the orchestrator has, so a token in the orchestrator's environment does not reach a test script unless the project's committed `gate` settings or the work order name it. What it prints is capped, with a note when it was cut.
+- A gate gets a short list of environment variables, not everything the orchestrator has, so a token in the orchestrator's environment does not reach a test script unless the project's `gate` settings or the work order name it. Commit those settings: the runner reads them as they are on disk. What it prints is capped, with a note when it was cut.
 - `harness log attempt` works out the kill rules from the earlier attempts in the same session's log: the same error 3 times, a cycle of two or three errors, or attempt 8. It refuses a retry when one is due, unless `--coached` says you kept going past it, which the scoreboard counts. The order's own `max_attempts` is not read: keeping to it is the orchestrator's part. Counting attempts across sessions is decided, *not built*.
 
 **First-try rate** (how often a lane passes on its first attempt) counts one sample per task per model and effort: a rerun on the same model and effort is not a new sample, the same task on another model or effort is.
@@ -277,7 +277,7 @@ A second personal file, `~/.config/harness/project.json`, says how the hook's re
 
 Each person also has an identity file, `~/.config/harness/identity.json`, naming the actor and the machine that the log's records carry.
 
-**What the others can see.** The logs are committed, so everyone with the repository can read everyone's plan names, usage readings, balances and spend. The scoreboard keeps them apart: where more than one person has logged readings of a provider, each gets their own lines, and one person's reading or override never stands for another's. It cannot tell whether two people share an account, so spending on a provider counts against each person's balance there.
+**What the others can see.** The logs are committed, so everyone with the repository can read everyone's plan names, usage readings, balances and spend. The scoreboard keeps them apart: where more than one person has written logs, each gets their own lines, and one person's reading or override never stands for another's. It cannot tell whether two people share an account, so spending on a provider counts against each person's balance there.
 
 ## 8. Where it stands
 

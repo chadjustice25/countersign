@@ -1,0 +1,4 @@
+{
+ "verdict": "ERROR",
+ "reason_contains": "names provider openruter, which the registry does not have"
+}

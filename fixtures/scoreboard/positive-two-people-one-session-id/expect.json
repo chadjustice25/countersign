@@ -1,0 +1,46 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "PASS scoreboard",
+ "json": [
+  [
+   [
+    "sessions",
+    0,
+    "actor"
+   ],
+   "Alex"
+  ],
+  [
+   [
+    "sessions",
+    0,
+    "status"
+   ],
+   "open"
+  ],
+  [
+   [
+    "sessions",
+    0,
+    "readings_end"
+   ],
+   {}
+  ],
+  [
+   [
+    "sessions",
+    1,
+    "actor"
+   ],
+   "Remy"
+  ],
+  [
+   [
+    "sessions",
+    1,
+    "status"
+   ],
+   "closed"
+  ]
+ ]
+}

@@ -2,7 +2,7 @@
  "verdict": "PASS",
  "reason_contains": "PASS scoreboard",
  "output_contains": [
-  "1 metered attempt(s) since the reading"
+  "1 metered call(s) since the reading"
  ],
  "json": [
   [
