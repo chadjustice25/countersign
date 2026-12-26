@@ -1,0 +1,20 @@
+{
+ "argv": [
+  "check"
+ ],
+ "git": true,
+ "steps": [
+  {
+   "write": {
+    "xélandor.md": "quokka-lab\n",
+    "zÉLANDOR.md": "quokka-lab\n"
+   }
+  },
+  {
+   "git": [
+    "add",
+    "-A"
+   ]
+  }
+ ]
+}

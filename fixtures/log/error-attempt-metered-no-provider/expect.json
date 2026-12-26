@@ -1,0 +1,4 @@
+{
+ "verdict": "ERROR",
+ "reason_contains": "no provider can be told for this metered attempt"
+}

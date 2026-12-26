@@ -1,0 +1,19 @@
+{
+ "argv": [
+  "check"
+ ],
+ "git": true,
+ "steps": [
+  {
+   "git": [
+    "init",
+    "-q",
+    "../other"
+   ]
+  }
+ ],
+ "cwd": "../other",
+ "env": {
+  "GIT_INDEX_FILE": "<tmp>/lane.index"
+ }
+}

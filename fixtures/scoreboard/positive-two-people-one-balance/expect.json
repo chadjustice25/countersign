@@ -1,0 +1,63 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "PASS scoreboard",
+ "json": [
+  [
+   [
+    "pace",
+    "openrouter:balance"
+   ],
+   "<missing>"
+  ],
+  [
+   [
+    "pace",
+    "openrouter:balance (Alex)",
+    "usd"
+   ],
+   4
+  ],
+  [
+   [
+    "pace",
+    "openrouter:balance (Remy)",
+    "usd"
+   ],
+   null
+  ],
+  [
+   [
+    "pace",
+    "openrouter:balance (Remy)",
+    "stopped"
+   ],
+   null
+  ],
+  [
+   [
+    "overrides",
+    "active",
+    "google:session (Alex)",
+    "by"
+   ],
+   "Alex"
+  ],
+  [
+   [
+    "overrides",
+    "active",
+    "google:session (Remy)",
+    "by"
+   ],
+   "Remy"
+  ],
+  [
+   [
+    "overrides",
+    "active",
+    "google:session"
+   ],
+   "<missing>"
+  ]
+ ]
+}

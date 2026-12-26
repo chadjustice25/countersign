@@ -6,15 +6,18 @@
  "git": true,
  "steps": [
   {
-   "git": [
-    "-c",
-    "i18n.commitEncoding=zebrafish",
-    "commit",
-    "-q",
-    "--allow-empty",
-    "-m",
-    "more"
-   ]
+   "write": {
+    "more.txt": "clean\n"
+   }
+  },
+  {
+   "commit": "a second commit"
+  },
+  {
+   "craft": "commit",
+   "of": "HEAD",
+   "header": "note zebrafish",
+   "ref": "refs/heads/crafted"
   }
  ]
 }

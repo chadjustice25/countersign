@@ -1,0 +1,26 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "2 hit(s) of 1 term(s) in 2 place(s)",
+ "output_contains": [
+  "error X<term 1>.md (place 1 of 2):1: term 2 [private-term]",
+  "error X<term 1>.md (place 2 of 2):1: term 2 [private-term]"
+ ],
+ "json": [
+  [
+   [
+    "hits",
+    0,
+    "where"
+   ],
+   "X<term 1>.md (place 1 of 2)"
+  ],
+  [
+   [
+    "hits",
+    1,
+    "where"
+   ],
+   "X<term 1>.md (place 2 of 2)"
+  ]
+ ]
+}

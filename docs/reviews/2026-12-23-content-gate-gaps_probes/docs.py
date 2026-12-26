@@ -1,0 +1,16 @@
+from common import *
+r=Repo('lark-fall')
+r.write('oak')
+r.commit()
+r.git('branch','lark-fall')
+r.write('mist')
+r.commit('leaf')
+r.check('--history','--range=HEAD~1..HEAD')
+r.git('branch','-D','lark-fall')
+r.git('init','-q','--object-format=sha256','-b','ash','r2')
+r.root=r.root/'r2'
+r.git('config','user.name','Nori Fig')
+r.git('config','user.email','nori@fig.invalid')
+r.write('tree')
+r.commit()
+r.check('--history')

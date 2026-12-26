@@ -1,0 +1,37 @@
+{
+ "argv": [
+  "attempt",
+  "--gate-json",
+  "@@CASE@@/gate.json",
+  "--attempt",
+  "1",
+  "--engine",
+  "claude-code-agent",
+  "--outcome",
+  "retry",
+  "--usage-source",
+  "completion_report",
+  "--total-tokens",
+  "41000",
+  "--tool-uses",
+  "37",
+  "--model-reported",
+  "z-ai/glm-5.2",
+  "--cost-basis",
+  "metered",
+  "--spend-usd",
+  "0.5"
+ ],
+ "personal": {
+  "registry.json": {
+   "providers": {
+    "openrouter": {
+     "enabled": true,
+     "balance": {
+      "reserve_usd": 2
+     }
+    }
+   }
+  }
+ }
+}

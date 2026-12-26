@@ -1,0 +1,25 @@
+{
+ "argv": [
+  "check"
+ ],
+ "git": true,
+ "steps": [
+  {
+   "write": {
+    "new.txt": "zebrafish\n",
+    ".harness/content.json": "{\"exclude\": [], \"exclude\": [\"new.txt\"]}\n"
+   }
+  },
+  {
+   "git": [
+    "add",
+    "-A"
+   ]
+  },
+  {
+   "write": {
+    ".harness/content.json": "{\"exclude\": [\"new.txt\"]}\n"
+   }
+  }
+ ]
+}

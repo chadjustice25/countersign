@@ -1,0 +1,22 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "PASS scoreboard",
+ "json": [
+  [
+   [
+    "pace",
+    "openrouter:balance",
+    "stopped"
+   ],
+   true
+  ],
+  [
+   [
+    "pace",
+    "openrouter:balance",
+    "own_spend_since_usd"
+   ],
+   3.0
+  ]
+ ]
+}

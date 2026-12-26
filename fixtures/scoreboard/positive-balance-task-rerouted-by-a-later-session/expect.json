@@ -1,0 +1,17 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "PASS scoreboard",
+ "output_contains": [
+  "own reported spend since $3, so at most $1"
+ ],
+ "json": [
+  [
+   [
+    "pace",
+    "openrouter:balance",
+    "stopped"
+   ],
+   true
+  ]
+ ]
+}

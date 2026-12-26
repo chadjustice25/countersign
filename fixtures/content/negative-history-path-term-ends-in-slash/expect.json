@@ -1,0 +1,8 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "private-term-history x1, private-term-path x1",
+ "output_contains": [
+  "history path <term 1> (tree ",
+  "error <term 1>file.txt: term 1 [private-term-path]"
+ ]
+}

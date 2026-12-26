@@ -1,0 +1,17 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "PASS scoreboard",
+ "json": [
+  [
+   [
+    "first_try",
+    "z-ai/glm-5.2 effort unknown | adapter",
+    "n"
+   ],
+   1
+  ]
+ ],
+ "output_lacks": [
+  "| paper"
+ ]
+}

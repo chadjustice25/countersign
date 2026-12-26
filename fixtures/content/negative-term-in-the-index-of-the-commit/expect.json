@@ -1,0 +1,7 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "1 hit(s) of 1 term(s) in 1 place(s)",
+ "output_contains": [
+  "error new.txt (staged):1: term 1 [private-term]"
+ ]
+}

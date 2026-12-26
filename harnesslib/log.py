@@ -1,4 +1,4 @@
-"""`harness log <kind>`: append one evidence-log record (docs/harness/CONTRACTS.md §3).
+"""`harness log <kind>`: append one evidence-log record (docs/CONTRACTS.md §3).
 
 Kinds:
   start     session_start: --model, --goal, --usage...; orchestrator and effort from the
@@ -13,7 +13,7 @@ Kinds:
             own key's cap, use and expiry from the provider (D69; the person runs it, D68 (6))
   override  override: --provider, --window, --reason, on the person's word only (D65); it
             expires at the window's next reset: weekly and daily from the registry, rolling
-            from the reset given with its latest reading; --until HH:MM or an ISO time sets
+            from the reset given with that person's latest reading; --until HH:MM or an ISO time sets
             an earlier end, or the end of a window whose reset is unknown (a rolling window's
             is then at most its hours from now)
   append    any record type, as a JSON object (--record FILE, or stdin)
@@ -416,14 +416,18 @@ def all_records(root: str) -> List[Dict[str, Any]]:
     return out
 
 
-def latest_reset_reported(records: List[Dict[str, Any]], provider: str, window: str) -> Optional[datetime]:
-    """The reset given with the latest reading of a window, if that reading gave one."""
-    latest: Optional[Tuple[str, Optional[str]]] = None
+def latest_reset_reported(records: List[Dict[str, Any]], actor: str, provider: str, window: str) -> Optional[datetime]:
+    """The reset given with this person's latest reading of a window, if that reading gave one: another's plan resets
+    at its own time."""
+    from harnesslib.scoreboard import held, parse_ts
+
+    latest: Optional[Tuple[datetime, Optional[str]]] = None
     for rec in records:
-        for u in rec.get("plan_usage") or []:
-            if isinstance(u, dict) and u.get("provider") == provider and u.get("window") == window \
-                    and (latest is None or str(rec.get("ts")) >= latest[0]):
-                latest = (str(rec.get("ts")), u.get("resets_at"))
+        at = parse_ts(rec.get("ts"))
+        for u in held(rec, "plan_usage"):
+            if at and rec.get("actor") == actor and u.get("provider") == provider and u.get("window") == window \
+                    and (latest is None or at >= latest[0]):
+                latest = (at, u.get("resets_at"))
     try:
         return datetime.fromisoformat(latest[1]) if latest and latest[1] else None
     except ValueError:
@@ -445,7 +449,7 @@ def build_override(s: Session, args: argparse.Namespace, existing: List[Dict[str
                        f"{'; it has ' + ', '.join(sorted(wins)) if wins else ''}{why}")
     w = wins[args.window]
     if w.get("kind") == "rolling":
-        reset = latest_reset_reported(all_records(s.root) + existing, args.provider, args.window)
+        reset = latest_reset_reported(all_records(s.root) + existing, s.actor, args.provider, args.window)
         reset = reset if reset and reset > s.now else None
         limit = s.now + timedelta(hours=w["hours"]) if registry.is_number(w.get("hours")) else None
         source = "the reset reported with its latest reading"
@@ -567,11 +571,21 @@ def build_attempt(s: Session, args: argparse.Namespace, existing: List[Dict[str,
 
 
 def attempt_pool(s: Session, args: argparse.Namespace, existing: List[Dict[str, Any]], task_id: str) -> Optional[str]:
-    """--provider, checked against the registry. Without it, a metered attempt must have a pool the
-    scoreboard can find: this session's task record names it, or one provider holds the model (D82)."""
+    """The provider a metered attempt billed, written with it so that no later record can move the money: --provider,
+    else what this session's task record names, else the one provider that holds the model (D82). When that is a plan
+    which spills at its limit, metered money is the pool's it spills to (D83). One that cannot be
+    told, or that the registry does not have, is refused. Without a readable registry nothing can be checked."""
     from harnesslib import registry
 
     reg = registry_of(s.root)
+    providers = reg.get("providers") or {}
+
+    def charged(name: str, said_by: str) -> str:
+        if reg and name not in providers:
+            raise BuildError(f"{said_by} names provider {name}, which the registry does not have; "
+                             "name the pool this metered attempt billed with --provider")
+        return registry.metered_pool(providers.get(name), name)
+
     if args.provider:
         if args.provider not in (reg.get("providers") or {}):
             raise BuildError(f"--provider {args.provider}: no such provider in the registry")
@@ -581,13 +595,17 @@ def attempt_pool(s: Session, args: argparse.Namespace, existing: List[Dict[str, 
     task = next((x for x in reversed(existing) if x.get("record_type") == "task" and x.get("task_id") == task_id), {})
     routing = task.get("routing") or {}
     if isinstance(routing.get("provider"), str):
-        return None  # the task record names it; the scoreboard reads it there
+        return charged(routing["provider"], "the task record")
     model = routing.get("model_id") or args.model_reported
     found = registry.providers_of_model(reg, model)
     if len(found) > 1:
         raise BuildError(f"model {model} is on more than one provider ({', '.join(found)}), so the pool this "
                          f"metered attempt billed cannot be told from the model; name it, e.g. --provider {found[0]} (D82)")
-    return None
+    if reg and not found:
+        raise BuildError("no provider can be told for this metered attempt: the task record names none and "
+                         + (f"the registry does not have model {model}" if model else "no model was given")
+                         + "; name the pool it billed with --provider")
+    return charged(found[0], f"the registry's entry for {model}") if found else None
 
 
 def state_text(state: Dict[str, Any], attempt: int) -> str:

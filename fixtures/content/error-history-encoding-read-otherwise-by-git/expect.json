@@ -1,0 +1,7 @@
+{
+ "verdict": "ERROR",
+ "reason_contains": "[encoding]",
+ "output_contains": [
+  "is not read here (SHIFT_JIS)"
+ ]
+}

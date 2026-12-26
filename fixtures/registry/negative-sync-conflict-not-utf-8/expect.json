@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "hand-written file(s) in .claude/agents block sync"
+}

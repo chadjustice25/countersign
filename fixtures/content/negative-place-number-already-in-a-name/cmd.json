@@ -1,0 +1,21 @@
+{
+ "argv": [
+  "check"
+ ],
+ "git": true,
+ "steps": [
+  {
+   "write": {
+    "xZebrafish": "quokka-lab\n",
+    "x<term 1>": "quokka-lab\n",
+    "x<term 1> (place 1 of 2)": "quokka-lab\n"
+   }
+  },
+  {
+   "git": [
+    "add",
+    "-A"
+   ]
+  }
+ ]
+}

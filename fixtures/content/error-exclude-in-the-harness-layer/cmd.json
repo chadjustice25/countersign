@@ -1,0 +1,9 @@
+{
+ "argv": [
+  "check"
+ ],
+ "git": true,
+ "env": {
+  "HARNESS_POLICY_DIR": "<tmp>/project/tools/policy"
+ }
+}

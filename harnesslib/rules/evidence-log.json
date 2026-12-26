@@ -1,7 +1,7 @@
 {
   "name": "evidence-log",
   "version": 1,
-  "description": "Session evidence log, one JSONL file per session per person. Contract: docs/harness/CONTRACTS.md §3.",
+  "description": "Session evidence log, one JSONL file per session per person. Contract: docs/CONTRACTS.md §3.",
   "format": "jsonl",
   "filename": {
     "pattern": "^\\d{4}-\\d{2}-\\d{2}_(?P<actor>[A-Za-z0-9-]+)_(?P<session_id>[0-9a-f]{8})\\.jsonl\\Z",
