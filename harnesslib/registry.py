@@ -432,6 +432,13 @@ def providers_of_model(reg: Dict[str, Any], model: Optional[str]) -> List[str]:
     return out
 
 
+def metered_pool(provider: Optional[Dict[str, Any]], name: str) -> str:
+    """Whose money a metered call on this provider is: a plan that spills at its limit bills the pool it spills to (D83)."""
+    limit = (provider or {}).get("at_limit")
+    target = limit.get("spill_to") if isinstance(limit, dict) and (provider or {}).get("billing") == "plan" else None
+    return target if isinstance(target, str) else name
+
+
 def provider_of_model(reg: Dict[str, Any], model: Optional[str]) -> Optional[str]:
     """The provider that bills a model, or None when unknown: no entry, or entries on more than
     one provider, since the pool is set by how the engine is signed in, not by the model (D82)."""

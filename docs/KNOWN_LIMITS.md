@@ -1,0 +1,17 @@
+# Known limits
+
+Faults an outside review found on 2026-12-26 that are not fixed in `v0.1.0`. Each was reproduced, and each needs an unusual setup to be met. Limits that belong to a rule are stated with that rule in [CONTRACTS.md](CONTRACTS.md).
+
+## Content gate
+
+- **A hand-picked index can be passed over.** The gate can PASS a commit that holds a private term when all of these are true: you set `GIT_INDEX_FILE` yourself to a file outside the git folder, you also set `GIT_DIR`, and the hook changes folder before it runs the gate, or `GIT_DIR` is written in another letter case on a disk that ignores case. The commits git makes by itself (`-a`, `-p`, some paths, a merge, an amend) are not affected. Before publishing, run `harness content check --history` from a normal shell: it reads the commits themselves.
+- **A path about a thousand folders deep ends in a traceback.** The traceback shows the folder the tool is installed in, which may itself be private. The run does not PASS.
+- **A term that looks like the tool's own output can be printed.** Two files whose names read alike once covered are numbered, `(place 1 of 2)`. If one of your terms is exactly such a covered and numbered name, it is shown.
+
+## Scoreboard and log
+
+- **One person's session split over two log files.** If one session ID was used on two branches with logs of different dates, and a balance was read in the same second as a charge in the other file, that charge is left out.
+- **Two people with the same session ID.** The other person's session can read as "current" and be missing from the count of open ones. Balances and usage are still kept apart.
+- **Two reset times logged in the same second** for one window, in two sessions of one person: an override can run to the other of the two.
+- **A decision record with a `provider` beside its `cost`, and none in it.** The outer one is not a checked field, and the scoreboard uses it. `cost.provider` is the field to write.
+- **Absurd amounts.** A cost too large for a floating-point number ends the scoreboard in a traceback; two that add up past the limit print `Infinity`, which is not valid JSON.

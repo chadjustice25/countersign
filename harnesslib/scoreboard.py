@@ -80,7 +80,7 @@ def usage_policy(root: str) -> Tuple[Dict[str, Dict[str, Any]], Optional[str]]:
     if errors:
         return {}, f"registry has {len(errors)} error(s) (run `harness registry`); no pace lines"
     out = {name: {"windows": reg.windows(p), "balance": p.get("balance"), "key": p.get("key"),
-                  "at_limit": p.get("at_limit")}
+                  "at_limit": p.get("at_limit"), "billing": p.get("billing")}
            for name, p in merged["providers"].items()}
     out["_registry"] = {"models": merged.get("models") or {}}
     return out, None
@@ -314,47 +314,53 @@ def overrides(records: List[Dict[str, Any]], at: datetime) -> Dict[str, Any]:
     return {"last_7_days": len(recent), "by_window": by, "active": active}
 
 
-def billed_pools(records: List[Dict[str, Any]], policy: Dict[str, Dict[str, Any]]) -> Dict[int, Set[str]]:
-    """id(attempt or decision) -> the providers it may have billed: one when the log settles it, every known one when nothing does.
+def billed_pools(records: List[Dict[str, Any]], policy: Dict[str, Dict[str, Any]]) -> Dict[int, Optional[Set[str]]]:
+    """id(attempt or decision) -> the metered pools its money may have come from: one when the log settles it, None when
+    that is not known.
 
     What was written after an attempt never moves its money. In order: its own cost.provider; the task record its own
-    session had written by then; the task records other sessions had written by then, all of them. Where none was
-    surely earlier (none at all, or one of the same second), the providers of its model count as well."""
+    session had written by then; else the providers of its model, with those that other sessions' task records of that
+    time name. Another session's record can add a doubt and never settles it alone: it may have come in with a merge
+    long after, whatever its time says. Metered money on a plan that spills is the pool's it spills to (D83)."""
     registry = policy.get("_registry") or {}
-    known = {name for name in policy if not name.startswith("_")}
+
+    def pool(name: Optional[str]) -> Optional[str]:
+        # a provider the registry does not have is a slip of the pen: the money went somewhere, and it is not known where
+        if name is None or name.startswith("_") or name not in policy:
+            return None
+        target = reg.metered_pool(policy[name], name)
+        return target if target in policy else None
+
     tasks: Dict[Any, List[Tuple[Optional[datetime], Dict[str, Any]]]] = {}
     for rec in records:
         if rec.get("record_type") == "task":
             tasks.setdefault(rec.get("task_id"), []).append((parse_ts(rec.get("ts")), rec))
     latest: Dict[Tuple[Any, Tuple[str, str]], Dict[str, Any]] = {}  # records come in the order each log holds them
-    out: Dict[int, Set[str]] = {}
+    out: Dict[int, Optional[Set[str]]] = {}
     for rec in records:
         at = (rec.get("task_id"), session_of(rec))
         if rec.get("record_type") == "task":
             latest[at] = rec
         if rec.get("record_type") not in ("attempt", "decision"):
             continue
-        pools: Set[str] = set()
+        pools: Set[Optional[str]] = set()
         named = (rec.get("cost") or {}).get("provider") or (rec.get("provider") if rec["record_type"] == "decision" else None)
         if isinstance(named, str):
             pools = {named}
         elif rec["record_type"] == "attempt":  # a decision has no task and no model: its provider is named or unknown
-            when, sure = parse_ts(rec.get("ts")), at in latest
-            before = [latest[at]] if sure else []
-            for t, task in [] if sure else tasks.get(rec.get("task_id"), []):
-                if t and when and t <= when and session_of(task) != session_of(rec):
-                    before.append(task)
-                    sure = sure or t < when
+            when, own = parse_ts(rec.get("ts")), at in latest
+            before = [latest[at]] if own else [task for t, task in tasks.get(rec.get("task_id"), [])
+                                               if t and when and t <= when and session_of(task) != session_of(rec)]
             for task in before:
                 routing = task.get("routing") or {}
                 if isinstance(routing.get("provider"), str):
                     pools.add(routing["provider"])
                 else:
                     pools.update(reg.providers_of_model(registry, routing.get("model_id") or rec.get("model_reported")))
-            if not sure or not pools:
-                pools.update(reg.providers_of_model(registry, rec.get("model_reported")))
-        # a provider the registry does not have is a slip of the pen: the money went somewhere, and it is not known where
-        out[id(rec)] = pools if pools and pools <= known else known
+            if not own or not pools:
+                pools.update(reg.providers_of_model(registry, rec.get("model_reported")) or [None])
+        billed = {pool(name) for name in pools}
+        out[id(rec)] = {name for name in billed if name} if billed and None not in billed else None
     return out
 
 
@@ -384,9 +390,9 @@ def balance_row(records: List[Dict[str, Any]], actor: str, at: datetime, policy:
             continue  # the same second: a log's own order settles it; between two logs it is counted
         cost = rec.get("cost") or {}
         pools = billed[id(rec)]
-        if provider not in pools:
+        if pools is not None and provider not in pools:
             continue
-        if len(pools) > 1:  # D82, RV-1: metered spend that may be on any of several pools is never zero
+        if pools is None or len(pools) > 1:  # D82, RV-1: metered spend that may be on any of several pools is never zero
             unattributed += cost.get("basis") == "metered" or isinstance(cost.get("spend_usd"), (int, float))
             continue
         if isinstance(cost.get("spend_usd"), (int, float)):
@@ -415,18 +421,30 @@ def balance_row(records: List[Dict[str, Any]], actor: str, at: datetime, policy:
 
 def first_try_samples(records: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """D90's samples, one per (task, model, effort): the first judged attempt of each group, with
-    the model, effort and task type it is credited to."""
-    tasks: Dict[Tuple[Any, Any], Dict[str, Any]] = {}  # (task_id, session) -> that session's task record
+    the model, effort and task type it is credited to: those of the task record its own session had written by then,
+    so that sending the task to another model later leaves what the first one did where it was. A session that wrote
+    the task record only afterwards is credited by that one; the type alone may come from another session's."""
+    latest: Dict[Tuple[Any, Any], Dict[str, Any]] = {}  # (task_id, session) -> that session's task record so far
+    first_own: Dict[Tuple[Any, Any], Dict[str, Any]] = {}
     task_type: Dict[Any, Any] = {}
+    by_then: Dict[int, Dict[str, Any]] = {}
     for x in records:
+        at = (x.get("task_id"), session_of(x))
         if x.get("record_type") == "task":
-            tasks[(x.get("task_id"), session_of(x))] = x
+            latest[at] = x
+            first_own.setdefault(at, x)
             task_type[x.get("task_id")] = x.get("task_type")
+        elif x.get("record_type") == "attempt" and at in latest:
+            by_then[id(x)] = latest[at]
+
+    def task_of(x: Dict[str, Any]) -> Dict[str, Any]:
+        return by_then.get(id(x)) or first_own.get((x.get("task_id"), session_of(x))) or {}
+
     groups: Dict[Tuple[Any, str, str], List[Dict[str, Any]]] = {}
     for x in records:
         if x.get("record_type") != "attempt" or (x.get("gate") or {}).get("verdict") not in ("PASS", "FAIL"):
             continue
-        routing = (tasks.get((x.get("task_id"), session_of(x))) or {}).get("routing") or {}
+        routing = task_of(x).get("routing") or {}
         model = routing.get("model_id") or routing.get("spawn_alias")
         effort = routing.get("effort") if model else None
         model = model or x.get("model_reported") or "unknown"
@@ -436,7 +454,7 @@ def first_try_samples(records: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         first = min(recs, key=lambda x: (parse_ts(x.get("ts")) or datetime.max.replace(tzinfo=timezone.utc),
                                          x.get("attempt") or 0))
         samples.append({"task_id": task_id, "model": model, "effort": effort,
-                        "task_type": task_type.get(task_id) or "unknown (no task record)",
+                        "task_type": task_of(first).get("task_type") or task_type.get(task_id) or "unknown (no task record)",
                         "passed": first["gate"]["verdict"] == "PASS"})
     return samples
 

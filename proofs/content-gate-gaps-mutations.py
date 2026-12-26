@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mutation proof for the gaps closed in the content gate on 2026-12-23.
+"""Mutation proof for the gaps closed in the content gate on 2026-12-23 and 2026-12-26.
 
 Each mutation breaks one rule of harnesslib/content.py in a copy of the repository and runs the
 content controls there. The proof passes when every mutation turns exactly the expected controls red,
@@ -58,25 +58,35 @@ MUTATIONS = {
     "a term inside a longer word is shown": (
         'self.every = re.compile("(?=(" + re.escape(self.folded) + "))")', 'self.every = re.compile("(?=(" + (r"(?<![A-Za-z0-9_])%s(?![A-Za-z0-9_])" if word else "%s") % re.escape(self.folded) + "))")',
         {"negative-other-case-of-an-accented-letter-in-a-shown-path", "negative-lower-case-of-two-characters-in-a-shown-path",
-         "negative-place-number-already-in-a-name", "negative-two-paths-shown-alike", "negative-word-inside-a-word-in-a-shown-path"}),
+         "negative-place-number-already-in-a-name", "negative-two-paths-shown-alike", "negative-word-inside-a-word-in-a-shown-path",
+         "negative-upper-case-of-a-dotless-letter-in-a-shown-path"}),
     "a term in the other case is shown": (
-        "for part in letter.casefold():", "for part in letter:",
-        {"negative-place-number-already-in-a-name", "negative-term-in-path", "negative-other-case-of-an-accented-letter-in-a-shown-path"}),
+        "for part in fold(letter):", "for part in letter:",
+        {"negative-place-number-already-in-a-name", "negative-term-in-path", "negative-other-case-of-an-accented-letter-in-a-shown-path",
+         "negative-upper-case-of-a-dotless-letter-in-a-shown-path"}),
     "only an ASCII letter is covered in the other case": (
-        "for part in letter.casefold():", "for part in letter.casefold() if letter.isascii() else letter:",
+        "for part in fold(letter):", "for part in fold(letter) if letter.isascii() else letter:",
         {"negative-other-case-of-an-accented-letter-in-a-shown-path"}),
     "a term's own accented letters are taken as written": (
-        "self.folded = text.casefold()", 'self.folded = "".join(c.casefold() if c.isascii() else c for c in text)',
-        {"negative-other-case-of-an-accented-letter-in-a-shown-path", "negative-lower-case-of-two-characters-in-a-shown-path"}),
+        'self.folded = "".join(fold(c) for c in text)', 'self.folded = "".join(fold(c) if c.isascii() else c for c in text)',
+        {"negative-other-case-of-an-accented-letter-in-a-shown-path", "negative-lower-case-of-two-characters-in-a-shown-path",
+         "negative-upper-case-of-a-dotless-letter-in-a-shown-path"}),
     "a letter is matched by its place, not by what it folds to": (
-        "self.folded = text.casefold()", 'self.folded = "".join(c.casefold()[0] for c in text)',
+        'self.folded = "".join(fold(c) for c in text)', 'self.folded = "".join(fold(c)[0] for c in text)',
         {"negative-lower-case-of-two-characters-in-a-shown-path"}),
+    "a letter's capital is not looked at": (
+        "return letter.upper().casefold()", "return letter.casefold()", {"negative-upper-case-of-a-dotless-letter-in-a-shown-path"}),
+    "another checkout's index is taken for a stray one": (
+        "    return not here or here_folder == folder or ", "    return True or ", {"positive-index-of-the-checkout-it-was-started-in"}),
+    "any index is another checkout's when started in one": (
+        "    return not here or here_folder == folder or os.path.realpath(os.path.dirname(here)) != here_folder", "    return not here or here_folder == folder",
+        {"error-index-elsewhere-started-in-another-checkout"}),
     "a place's number may repeat a name": (
         "            while name in used:", "            while False:", {"negative-place-number-already-in-a-name"}),
     "an index elsewhere is passed over": (
-        "        if index_elsewhere(root):", "        if False:", {"error-index-elsewhere"}),
+        "        if index_elsewhere(root):", "        if False:", {"error-index-elsewhere", "error-index-elsewhere-started-in-another-checkout"}),
     "an index elsewhere is always refused": (
-        "    return not other or os.path.realpath(other) == folder", "    return True", {"negative-git-environment"}),
+        "        return os.path.realpath(other) == folder", "        return True", {"negative-git-environment"}),
     "a folder's one file counts as the staged settings": (
         're.escape(rel.encode()) + rb"\\0"', 'rb"[^\\0]*\\0"', {"error-exclude-staged-under-a-folder-of-that-name"}),
     "two places shown alike are not numbered": (
@@ -107,7 +117,8 @@ MUTATIONS = {
         {"error-exclude-not-in-the-index-of-the-commit", "negative-term-in-the-index-of-the-commit"}),
     "any index named is followed": (
         "return index if index and os.path.realpath(os.path.dirname(index)) == folder else None", "return index",
-        {"error-index-elsewhere", "negative-git-environment"}),
+        {"error-index-elsewhere", "negative-git-environment", "error-index-elsewhere-started-in-another-checkout",
+         "positive-index-of-the-checkout-it-was-started-in"}),
     "how deep a layer nests is not looked at": (
         "        strictjson.shallow(text)", "        pass", {"error-project-layer-nested-too-deeply", "error-project-layer-objects-nested-too-deeply"}, "config.py"),
     "a tag's encoding is not read": (

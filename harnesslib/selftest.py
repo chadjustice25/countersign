@@ -902,7 +902,7 @@ def leaked(terms: List[str], text: str, jtext: str) -> List[str]:
     for n, term in enumerate(terms, 1):
         for label, printed in (("text", text), ("--json", jtext), ("--json", "\n".join(read))):
             problem = f"the {label} output holds string {n} of the case's private ones"
-            if term.lower() in printed.lower() and problem not in problems:
+            if (term.lower() in printed.lower() or term.upper() in printed.upper()) and problem not in problems:
                 problems.append(problem)
     return problems
 

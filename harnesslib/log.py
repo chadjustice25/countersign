@@ -572,11 +572,20 @@ def build_attempt(s: Session, args: argparse.Namespace, existing: List[Dict[str,
 
 def attempt_pool(s: Session, args: argparse.Namespace, existing: List[Dict[str, Any]], task_id: str) -> Optional[str]:
     """The provider a metered attempt billed, written with it so that no later record can move the money: --provider,
-    else what this session's task record names, else the one provider that holds the model (D82). One that cannot be
+    else what this session's task record names, else the one provider that holds the model (D82). When that is a plan
+    which spills at its limit, metered money is the pool's it spills to (D83). One that cannot be
     told, or that the registry does not have, is refused. Without a readable registry nothing can be checked."""
     from harnesslib import registry
 
     reg = registry_of(s.root)
+    providers = reg.get("providers") or {}
+
+    def charged(name: str, said_by: str) -> str:
+        if reg and name not in providers:
+            raise BuildError(f"{said_by} names provider {name}, which the registry does not have; "
+                             "name the pool this metered attempt billed with --provider")
+        return registry.metered_pool(providers.get(name), name)
+
     if args.provider:
         if args.provider not in (reg.get("providers") or {}):
             raise BuildError(f"--provider {args.provider}: no such provider in the registry")
@@ -586,10 +595,7 @@ def attempt_pool(s: Session, args: argparse.Namespace, existing: List[Dict[str, 
     task = next((x for x in reversed(existing) if x.get("record_type") == "task" and x.get("task_id") == task_id), {})
     routing = task.get("routing") or {}
     if isinstance(routing.get("provider"), str):
-        if reg and routing["provider"] not in (reg.get("providers") or {}):
-            raise BuildError(f"the task record names provider {routing['provider']}, which the registry does not have; "
-                             "name the pool this metered attempt billed with --provider")
-        return routing["provider"]
+        return charged(routing["provider"], "the task record")
     model = routing.get("model_id") or args.model_reported
     found = registry.providers_of_model(reg, model)
     if len(found) > 1:
@@ -599,7 +605,7 @@ def attempt_pool(s: Session, args: argparse.Namespace, existing: List[Dict[str, 
         raise BuildError("no provider can be told for this metered attempt: the task record names none and "
                          + (f"the registry does not have model {model}" if model else "no model was given")
                          + "; name the pool it billed with --provider")
-    return found[0] if found else None
+    return charged(found[0], f"the registry's entry for {model}") if found else None
 
 
 def state_text(state: Dict[str, Any], attempt: int) -> str:

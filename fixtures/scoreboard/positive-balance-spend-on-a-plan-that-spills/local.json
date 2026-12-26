@@ -1,0 +1,35 @@
+{
+ "providers": {
+  "google": {
+   "pace": {
+    "windows": {
+     "session": {
+      "stop_pct": 85
+     }
+    }
+   },
+   "at_limit": {
+    "spill_to": "openrouter"
+   }
+  },
+  "anthropic": {
+   "pace": {
+    "windows": {
+     "weekly": {
+      "reset": {
+       "weekday": "friday",
+       "time": "11:00",
+       "zone": "America/Los_Angeles"
+      }
+     }
+    }
+   }
+  },
+  "openrouter": {
+   "enabled": true,
+   "balance": {
+    "reserve_usd": 2
+   }
+  }
+ }
+}

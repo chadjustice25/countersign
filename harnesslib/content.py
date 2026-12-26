@@ -92,7 +92,7 @@ from harnesslib.config import Finding
 
 # `harness config show` prints how many values these hold, never the values. The notes are a person's own
 # words about their list, so they are held back with it.
-CONFIG_PRIVATE = (("terms",), ("notes",))
+CONFIG_PRIVATE = (("terms",), ("notes",), ("exclude",))  # a pattern often names what is private: a folder called after a project
 CONFIG_KEYS = ("terms", "exclude", "notes")  # any other key is counted, never named: it may be a misspelt `terms`
 MIN_TERM = 3
 MAX_LISTED = 200  # finding lines printed; the rest are counted (the JSON carries them all)
@@ -127,12 +127,17 @@ def commit_index(root: str) -> Optional[str]:
 def index_elsewhere(root: str) -> bool:
     """Whether GIT_INDEX_FILE names an index outside this checkout's git folder that a commit here could be made of.
 
-    When GIT_DIR names another repository the setting is that one's (its hook called this command), and is not followed."""
+    When GIT_DIR names another repository the setting is that one's (its hook called this command), and is not followed.
+    Without GIT_DIR, which git leaves out in a main checkout's hook, it is another's when this command was started in
+    another checkout and the index lies in that one's git folder: a hook there that checks a linked worktree (--root)."""
     index, folder = named_index(root)
     if not index or commit_index(root):
         return False
     other = os.environ.get("GIT_DIR")
-    return not other or os.path.realpath(other) == folder
+    if other:
+        return os.path.realpath(other) == folder
+    here, here_folder = named_index(os.getcwd())
+    return not here or here_folder == folder or os.path.realpath(os.path.dirname(here)) != here_folder
 
 
 @functools.lru_cache(maxsize=None)
@@ -270,7 +275,7 @@ class Term:
         # For covering a term in what is printed: every place it starts, overlapping ones too, and inside a longer
         # word or in the other case as well, of any letter. `word` and `case_sensitive` say what is a finding;
         # neither makes a term fit to print.
-        self.folded = text.casefold()
+        self.folded = "".join(fold(c) for c in text)
         self.every = re.compile("(?=(" + re.escape(self.folded) + "))")
 
 
@@ -286,6 +291,12 @@ class Hit:
 
     def obj(self) -> Dict[str, Any]:
         return {"id": self.id, "where": self.where, "line": self.line, "term": self.term}
+
+
+def fold(letter: str) -> str:
+    """One letter with its case taken away. By way of the upper case, since folding alone keeps two letters apart that
+    share one: a dotless `ı` is written `I` in capitals. Every letter's lower, upper and title case fold as it does."""
+    return letter.upper().casefold()
 
 
 def printable(text: str) -> str:
@@ -305,7 +316,7 @@ def masked(text: str, terms: List[Term]) -> str:
     # Letter by letter, with where each came from: one letter can fold to several (`İ` to an `i` and a dot).
     folded, came_from = [], []
     for i, letter in enumerate(reach):
-        for part in letter.casefold():
+        for part in fold(letter):
             folded.append(part)
             came_from.append(i)
     spans = sorted((came_from[m.start(1)], min(came_from[m.end(1) - 1] + 1, len(text)), t.number)
