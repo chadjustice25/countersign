@@ -46,4 +46,4 @@ Corrected: which routing passes lint, `spec_version: true`, what `checks` can lo
 ## Not done
 
 - When two people carry the same session ID and one is the session running the command, both open sessions read as "current".
-- **No outside reviewer has read these changes.** Four rounds in a row have found something serious in the content gate, so another round may too.
+- **No outside reviewer has read these changes.** All three rounds on this content-gate work have found something serious, so another round may too.
