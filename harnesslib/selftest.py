@@ -133,6 +133,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -146,6 +147,7 @@ from harnesslib import gate as g
 from harnesslib import hook as h
 from harnesslib import result as r
 from harnesslib import validate as v
+from harnesslib.content import GIT_DROPPED
 
 PACKAGE_DIR = os.path.dirname(os.path.abspath(__file__))  # holds policy/ and rules/
 HARNESS_DIR = os.path.dirname(PACKAGE_DIR)  # what a child process needs on its path to import this copy
@@ -1183,8 +1185,16 @@ def run_case(gate: str, case: str, case_dir: str, timings: List[int]) -> Tuple[b
 
 def main(argv: List[str]) -> int:
     """Every control runs with an empty personal layer unless the case brings its own."""
-    saved = {k: os.environ.get(k) for k in ("HARNESS_CONFIG_HOME", "HARNESS_POLICY_DIR")}
+    saved = {k: os.environ.get(k) for k in ("HARNESS_CONFIG_HOME", "HARNESS_POLICY_DIR", "GIT_CEILING_DIRECTORIES") + GIT_DROPPED}
+    if threading.current_thread() is threading.main_thread():  # `timeout` and a cancelled CI run send it: the folders go then too
+        signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     empty_home = tempfile.mkdtemp(prefix="harness-selftest-home-")
+    # A control's repository is the one in its own folder. In a hook git names the caller's instead, and a
+    # temporary folder kept inside somebody's repository would be taken for a part of that.
+    for k in GIT_DROPPED:
+        os.environ.pop(k, None)
+    where = os.path.dirname(empty_home)
+    os.environ["GIT_CEILING_DIRECTORIES"] = os.pathsep.join(dict.fromkeys([where, os.path.realpath(where)]))
     os.environ["HARNESS_CONFIG_HOME"] = empty_home
     os.environ.pop("HARNESS_POLICY_DIR", None)
     try:
@@ -1258,11 +1268,13 @@ def run_controls(argv: List[str]) -> int:
     only = argv[0] if argv else None
     groups = sorted(g for g in os.listdir(FIXTURES_DIR) if not g.startswith(".") and os.path.isdir(os.path.join(FIXTURES_DIR, g)))
     if only is not None and only not in groups:  # a group that is gone must not pass on no controls
-        print(f"ERROR selftest: no group named '{only[:40]}'; known: {', '.join(groups)}"[:300], file=sys.stderr)
+        print(f"ERROR selftest: no group named '{only[:40]}' in {CONTROLS_FROM}; known: {', '.join(groups)}"[:300], file=sys.stderr)
         return r.ERROR
     n_git = int(os.environ.get("GIT_CONFIG_COUNT") or 0) if (os.environ.get("GIT_CONFIG_COUNT") or "0").isdigit() else 0
-    for key in ("commit.gpgsign", "tag.gpgsign"):  # fixture repositories are made with the person's git; their signing must not reach them
-        os.environ[f"GIT_CONFIG_KEY_{n_git}"], os.environ[f"GIT_CONFIG_VALUE_{n_git}"] = key, "false"
+    # Fixture repositories are made with the person's git. Their signing must not reach them, nor git's own
+    # upkeep, which runs on after a commit and can change a repository while a control watches it.
+    for key, value in (("commit.gpgsign", "false"), ("tag.gpgsign", "false"), ("maintenance.auto", "false"), ("gc.auto", "0")):
+        os.environ[f"GIT_CONFIG_KEY_{n_git}"], os.environ[f"GIT_CONFIG_VALUE_{n_git}"] = key, value
         n_git += 1
     os.environ["GIT_CONFIG_COUNT"] = str(n_git)
     if only in (None, "log"):
@@ -1291,10 +1303,10 @@ def run_controls(argv: List[str]) -> int:
             if not ok:
                 failures.append(f"{gate}/{case}")
     if not n and not failures:
-        print("ERROR selftest: no control was run, so nothing was judged", file=sys.stderr)
+        print(f"ERROR selftest: no control was run from {CONTROLS_FROM}, so nothing was judged", file=sys.stderr)
         return r.ERROR
     if failures:
-        print(f"FAIL selftest: {len(failures)} of {n} control(s) wrong: {', '.join(failures)}"[:300], file=sys.stderr)
+        print(f"FAIL selftest: {len(failures)} of {n} control(s) wrong, controls from {CONTROLS_FROM}: {', '.join(failures)}"[:300], file=sys.stderr)
         return r.FAIL
     slowest = f", slowest hook process {max(timings)} ms" if timings else ""
     print(f"PASS selftest: {n} control(s), each with its verdict and exact reason; "

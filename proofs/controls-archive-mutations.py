@@ -5,8 +5,10 @@ Each mutation breaks one rule of harnesslib/controls.py in a copy of the reposit
 `module` controls there. The proof passes when every mutation turns exactly the expected controls
 red, and the unmutated copy turns none red. A run counts only if it finished: the selftest's own
 result line is there, its exit code is pass or fail, its count of controls run and wrong is the
-count of the lines it printed, and it ran the same controls as the unmutated copy. Control names are given without their `negative-controls-` or `positive-controls-` start.
-Run from the repository's root: python3 proofs/controls-archive-mutations.py
+count of the lines it printed, and it ran the same controls as the unmutated copy. Control names are
+printed without their `negative-controls-` or `positive-controls-` start.
+Run it from anywhere: python3 proofs/controls-archive-mutations.py [--show] [part of a mutation's name ...]
+With a name, only those mutations run; that is no proof, says so, and exits 3.
 """
 import os
 import re
@@ -14,9 +16,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 N, P = "negative-controls-", "positive-controls-"
-BAD_LINK = 'raise Refused(f"the link {shown(path)} points outside the folder, or not by plain names: '
 MUTATIONS = {
     # what a path may be
     "a control character in a path": (
@@ -34,7 +37,7 @@ MUTATIONS = {
         {N + "path-absolute", N + "link-absolute", N + "pack-link-outside", N + "list-link-outside"}),
     "paths are not checked when unpacking": (
         'if not isinstance(entry, dict) or not usable_path(entry.get("path")):', "if not isinstance(entry, dict):",
-        {N + "path-absolute", N + "path-parent", N + "path-backslash", N + "path-drive-letter", N + "path-control-character"}),
+        {N + "path-absolute", N + "path-dot", N + "path-parent", N + "path-backslash", N + "path-drive-letter", N + "path-control-character"}),
     "paths are not checked when packing": (
         "            if not usable_path(path):\n", "            if False:\n", {N + "pack-odd-name"}),
     # what a link may say
@@ -52,6 +55,9 @@ MUTATIONS = {
         {N + "pack-not-a-file"}),
     "a folder that cannot be listed is left out": (
         "os.walk(root, onerror=unreadable)", "os.walk(root)", {N + "pack-unreadable-folder"}),
+    "a file that cannot be read ends in a traceback": (
+        '            except OSError as exc:\n                raise Refused(f"cannot read', '            except ZeroDivisionError as exc:\n                raise Refused(f"cannot read',
+        {N + "pack-unreadable-file"}),
     "the executable flag is not recorded": (
         '"exec": bool(mode & 0o100)}', '"exec": False}', {P + "round-trip", N + "compare-executable-flag"}),
     "the executable flag is read from the others' bit": (
@@ -79,7 +85,13 @@ MUTATIONS = {
         'if entry.get("kind") == "file" and set(entry) == FILE_KEYS:', 'if entry.get("kind") == "file":', {N + "entry-extra-key"}),
     "an entry of no known kind is passed over": (
         '            raise Refused(f"{shown(path)}: not a file or a link entry with exactly the keys of one")', "            pass",
-        {N + "entry-unknown-kind", N + "entry-extra-key"}),
+        {N + "entry-unknown-kind", N + "entry-extra-key", N + "link-extra-key"}),
+    "a link entry may have other keys": (
+        'elif entry.get("kind") == "link" and set(entry) == LINK_KEYS:', 'elif entry.get("kind") == "link":', {N + "link-extra-key"}),
+    "an archive of nothing is taken": (
+        '    if not manifest["entries"]:\n', "    if False:\n", {N + "no-entries"}),
+    "a dot may be a part of a path": (
+        'part not in ("", ".", "..")', 'part not in ("", "..")', {N + "path-dot"}),
     "a sha256 may be any text": (
         "if not isinstance(sha, str) or len(sha) != 64 or not set(sha) <= HEX:", "if False:", {N + "sha-not-hex"}),
     "the exec flag may be anything": (
@@ -100,7 +112,9 @@ MUTATIONS = {
         'if entry["kind"] == "file" and len(blobs[str(entry["sha256"])]) != entry["size"]:', "if False:", {N + "size-wrong"}),
     "a used folder is unpacked into": (
         "if os.path.lexists(dest) and (os.path.islink(dest) or not os.path.isdir(dest) or os.listdir(dest)):", "if False:",
-        {N + "unpack-into-used-folder"}),
+        {N + "unpack-into-used-folder", N + "unpack-into-a-link"}),
+    "a link to a folder is unpacked into": (
+        "(os.path.islink(dest) or not os.path.isdir(dest)", "(not os.path.isdir(dest)", {N + "unpack-into-a-link"}),
     # what a comparison sees
     "a comparison does not see contents": (
         'elif one["kind"] == "file" and one["sha256"] != other["sha256"]:', "elif False:", {N + "compare-contents"}),
@@ -158,7 +172,7 @@ def run(source: str) -> tuple:
     """(the controls that went red, every control that ran) with this text as harnesslib/controls.py."""
     with tempfile.TemporaryDirectory() as tmp:
         for name in ("bin", "harnesslib", "fixtures"):
-            shutil.copytree(name, os.path.join(tmp, name), symlinks=True, ignore=shutil.ignore_patterns("__pycache__", "controls.zip"))
+            shutil.copytree(os.path.join(REPO, name), os.path.join(tmp, name), symlinks=True, ignore=shutil.ignore_patterns("__pycache__", "controls.zip"))
         with open(os.path.join(tmp, "harnesslib", "controls.py"), "w", encoding="utf-8") as fh:
             fh.write(source)
         # The two streams are read apart: merged, a FAIL's result line lands in the middle of a control's line.
@@ -185,8 +199,12 @@ def run(source: str) -> tuple:
 def main() -> int:
     show = "--show" in sys.argv[1:]  # print what went red beside what was expected, for every mutation
     only = [a for a in sys.argv[1:] if not a.startswith("--")]  # a mutation is run if its name holds one of these
-    with open(os.path.join("harnesslib", "controls.py"), encoding="utf-8") as fh:
+    with open(os.path.join(REPO, "harnesslib", "controls.py"), encoding="utf-8") as fh:
         source = fh.read()
+    chosen = {name: m for name, m in MUTATIONS.items() if not only or any(o in name for o in only)}
+    if not chosen or any(a.startswith("--") and a != "--show" for a in sys.argv[1:]):
+        print("ERROR controls-archive mutation proof: no mutation has such a name, or an option other than --show was given")
+        return 3
     wrong = 0
     try:
         clean, inventory = run(source)
@@ -195,16 +213,22 @@ def main() -> int:
         return 3
     print(f"{'ok  ' if not clean else 'BAD '} unmutated: {len(clean)} red of {len(inventory)} control(s)")
     wrong += bool(clean)
-    chosen = {name: m for name, m in MUTATIONS.items() if not only or any(o in name for o in only)}
-    for name, (old, new, expected) in chosen.items():
+
+    def broken(mutation: tuple) -> tuple:
+        """(what went red, what ran, None), or why there is no answer in the last place."""
+        old, new, _ = mutation
         if source.count(old) != 1:
-            print(f"BAD  {name}: the text to change is there {source.count(old)} time(s), not once")
-            wrong += 1
-            continue
+            return set(), set(), f"the text to change is there {source.count(old)} time(s), not once"
         try:
-            got, ran = run(source.replace(old, new))
+            return (*run(source.replace(old, new)), None)
         except Unfinished as exc:
-            print(f"BAD  {name}: {exc}")
+            return set(), set(), str(exc)
+
+    with ThreadPoolExecutor(4) as pool:
+        results = list(pool.map(broken, chosen.values()))
+    for (name, (_, _, expected)), (got, ran, why) in zip(chosen.items(), results):
+        if why:
+            print(f"BAD  {name}: {why}")
             wrong += 1
             continue
         if ran != inventory:
@@ -215,8 +239,10 @@ def main() -> int:
         wrong += not ok
         short = lambda names: ", ".join(sorted(n.replace(N, "").replace(P, "+") for n in names)) or "none"  # noqa: E731
         print(f"{'ok  ' if ok else 'BAD '} {name}: red {short(got)}" + ("" if ok and not show else f"; expected {short(expected)}"))
-    part = "" if len(chosen) == len(MUTATIONS) else f" of {len(MUTATIONS)} (a part: this is not the proof)"
-    print(f"{'PASS' if not wrong else 'FAIL'} controls-archive mutation proof: {len(chosen)} mutation(s){part}, {wrong} wrong")
+    if len(chosen) != len(MUTATIONS):
+        print(f"PART controls-archive mutation proof: {len(chosen)} of {len(MUTATIONS)} mutation(s), {wrong} wrong; a part is not the proof")
+        return 1 if wrong else 3
+    print(f"{'PASS' if not wrong else 'FAIL'} controls-archive mutation proof: {len(chosen)} mutation(s), {wrong} wrong")
     return 1 if wrong else 0
 
 

@@ -15,7 +15,7 @@ Every command the tool has, the step of the build that added it, and its state. 
 | `harness registry [show\|sync] [--check] [--json]` | D48 (part of B4, early) | built; providers, engines, models and lanes from three layers; `sync` writes the native lanes to `.claude/agents/` from the committed layers (D64) |
 | `harness lint [<spec\|dir>...] [--parallel] [--agents] [--json]` | B3 | built; task specs (header fields, D16 header-and-prose agreement, sections, Done-when commands), batches (shared owners, `parallel_safe`, D54), and the generated lane files (exact model ID and effort, D41); settings are the `lint` config name, with `mode: advisory` as the D59 demotion |
 | `harness scoreboard [--json]` | B2 | built; sessions and usage, D19 pace, first-try pass rate, gate ERROR rate, kills, null-field flags |
-| `harness selftest [group]` | B0, extended in B1 and B2 | built; rule sets, gate scripts, hooks, `harness log`, scoreboard, plus the CLI-vs-adapter cross-check. Runs from a checkout's `fixtures/`, or in an installed copy from the controls archive in the package; the last line says which |
+| `harness selftest [group]` | B0, extended in B1 and B2 | built; rule sets, gate scripts, hooks, `harness log`, scoreboard, plus the CLI-vs-adapter cross-check. Runs from a checkout's `fixtures/`, or in an installed copy from the controls archive in the package; the result line says which |
 
 Everything else in `HARNESS_DESIGN.md` §5 is not started.
 
@@ -64,4 +64,4 @@ Exit codes: 0 PASS, 1 FAIL, 3 ERROR (D15). A gate wrapping a tool translates the
 - `harnesslib/rules/*.json`: rule sets. Adding a family's record format is a new file here plus its fixtures; no engine change.
 - `fixtures/`: controls. A rule set is not built until `harness selftest` passes them.
 - `harnesslib/controls.py`: the controls as one archive (`harnesslib/controls.zip`), so that an installed copy can run them: packing, the checks on unpacking, and a comparison of two folders. Its docstring gives the format. `setup.py` packs the archive when the package is built; it is not kept in the repository.
-- `proofs/`: checks that are run by hand and in CI, not by the selftest: `installed-copy.py` (an installed copy runs the same controls as the checkout, with the same verdicts) and `controls-archive-mutations.py` (each rule of `controls.py`, broken, turns the expected controls red).
+- `proofs/`: checks that are run by hand and in CI, not by the selftest: `installed-copy.py` (an installed copy runs the same controls as the checkout, with the same verdicts, and the builds that must stop do) and `controls-archive-mutations.py` (55 ways to break `controls.py`, each of which turns the expected controls red).

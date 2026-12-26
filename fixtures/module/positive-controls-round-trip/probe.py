@@ -1,6 +1,6 @@
 """The controls archive (harnesslib/controls.py): what it carries, what it refuses, what a comparison sees.
 
-The same file is in every `*-controls-*` case of this group; the folder's name picks the check.
+Every `*-controls-*` case of this group links to this one file; the folder's name picks the check.
 A negative case's control passes when the archive, the folder or the difference is refused or seen
 for the stated reason: the probe prints that reason as its own FAIL line. If nothing is refused,
 the probe says PASS and the control is wrong.
@@ -97,6 +97,10 @@ ARCHIVES = {
     "negative-controls-manifest-key-twice": lambda m, mem: (mem.clear(), '{"format": 1, "format": 1, "entries": []}')[1],
     "negative-controls-format-other": lambda m, mem: dict(m, format=2),
     "negative-controls-format-true": lambda m, mem: (mem.clear(), '{"format": true, "entries": []}')[1],
+    "negative-controls-no-entries": lambda m, mem: (mem.clear(), dict(m, entries=[]))[1],
+    "negative-controls-link-extra-key": lambda m, mem: (entry(m, "deep/gone").update(exec=True), m)[1],
+    "negative-controls-path-dot": lambda m, mem: (rename(m, "plain.txt", "./plain.txt"), m)[1],
+    "negative-controls-unpack-into-a-link": lambda m, mem: m,
     "negative-controls-entries-out-of-order": lambda m, mem: dict(m, entries=m["entries"][::-1]),
     "negative-controls-path-twice": lambda m, mem: dict(m, entries=m["entries"][:1] + m["entries"]),
     "negative-controls-path-absolute": lambda m, mem: (rename(m, "plain.txt", "/tmp/plain.txt"), m)[1],
@@ -148,6 +152,8 @@ def spoil_tree(tree: str) -> None:
             fh.write(b"plain\n")
     elif CASE == "negative-controls-pack-unreadable-folder":
         os.chmod(os.path.join(tree, "deep", "er"), 0)
+    elif CASE == "negative-controls-pack-unreadable-file":
+        os.chmod(os.path.join(tree, "deep", "er", "file.txt"), 0)
     elif CASE == "negative-controls-pack-names-differ-in-case":
         # A disk that ignores case cannot hold the two, so the listing is given as a disk that tells
         # them apart would give it: what is tested is that packing refuses what unpacking would.
@@ -280,6 +286,9 @@ def main() -> None:
                 os.mkdir(copy)
                 with open(os.path.join(copy, "already-here.txt"), "wb") as fh:
                     fh.write(b"mine\n")
+            if CASE == "negative-controls-unpack-into-a-link":
+                os.mkdir(os.path.join(tmp, "elsewhere"))
+                os.symlink("elsewhere", copy)
         if os.path.exists(os.path.join(tmp, "bad.zip")):
             try:
                 controls.unpack(os.path.join(tmp, "bad.zip"), copy)

@@ -54,7 +54,7 @@ class Refused(Exception):
 
 
 def usable_path(path: object) -> bool:
-    """A relative path from the top that cannot leave it and reads one way on any system."""
+    """A relative path from the top that cannot leave it. Names Windows cannot hold are not looked for."""
     if not isinstance(path, str) or not path:
         return False
     if any(ord(c) < 32 or ord(c) == 127 or c in "\\:" for c in path):
@@ -135,19 +135,24 @@ def scan(root: str) -> Tuple[List[Entry], Dict[str, bytes], Set[str]]:
             folders.add(prefix[:-1])
         for name in dirs + files:
             path, full = prefix + name, os.path.join(here, name)
-            mode = os.lstat(full).st_mode
+            try:
+                mode = os.lstat(full).st_mode
+                target = os.readlink(full) if stat.S_ISLNK(mode) else ""
+                data = b""
+                if stat.S_ISREG(mode):
+                    with open(full, "rb") as fh:
+                        data = fh.read()
+            except OSError as exc:
+                raise Refused(f"cannot read {shown(path)} ({exc.strerror or exc})") from None
             if stat.S_ISDIR(mode):
                 continue
             if not usable_path(path):
                 raise Refused(f"{shown(path)} is a path the archive cannot hold")
             if stat.S_ISLNK(mode):
-                target = os.readlink(full)
                 if not link_stays_inside(path, target):
                     raise Refused(f"the link {shown(path)} points outside the folder, or not by plain names: {shown(target)}")
                 entries.append({"path": path, "kind": "link", "target": target})
             elif stat.S_ISREG(mode):
-                with open(full, "rb") as fh:
-                    data = fh.read()
                 sha = hashlib.sha256(data).hexdigest()
                 blobs[sha] = data
                 entries.append({"path": path, "kind": "file", "sha256": sha, "size": len(data), "exec": bool(mode & 0o100)})
@@ -198,6 +203,8 @@ def checked_entries(manifest: object) -> List[Entry]:
     if (not isinstance(manifest, dict) or set(manifest) != {"format", "entries"} or type(manifest["format"]) is not int
             or manifest["format"] != FORMAT or not isinstance(manifest["entries"], list)):
         raise Refused(f"its manifest is not a format {FORMAT} manifest")
+    if not manifest["entries"]:
+        raise Refused("it holds no controls")
     last = None
     for entry in manifest["entries"]:
         if not isinstance(entry, dict) or not usable_path(entry.get("path")):
@@ -227,8 +234,8 @@ def checked_entries(manifest: object) -> List[Entry]:
     return manifest["entries"]
 
 
-def unpack(archive: Union[str, BinaryIO], dest: str) -> Dict[str, object]:
-    """Unpack into `dest`: a folder that is empty or not there yet. Returns the manifest."""
+def read(archive: Union[str, BinaryIO]) -> Tuple[Dict[str, object], Dict[str, bytes]]:
+    """The archive's manifest and its contents by hash, every byte checked; or Refused. Writes nothing."""
     try:
         zf = zipfile.ZipFile(archive)
     except (zipfile.BadZipFile, OSError, ValueError, RuntimeError, EOFError) as exc:
@@ -262,10 +269,17 @@ def unpack(archive: Union[str, BinaryIO], dest: str) -> Dict[str, object]:
     for entry in entries:
         if entry["kind"] == "file" and len(blobs[str(entry["sha256"])]) != entry["size"]:
             raise Refused(f"{shown(entry['path'])}: its size is not that of its content")
-    if os.path.lexists(dest) and (os.path.islink(dest) or not os.path.isdir(dest) or os.listdir(dest)):
-        raise Refused("the place to unpack into is not an empty folder")
+    return manifest, blobs
+
+
+def unpack(archive: Union[str, BinaryIO], dest: str) -> Dict[str, object]:
+    """Unpack into `dest`: a folder that is empty or not there yet. Returns the manifest."""
+    manifest, blobs = read(archive)
+    entries = checked_entries(manifest)
     doing: object = "the folder itself"
     try:
+        if os.path.lexists(dest) and (os.path.islink(dest) or not os.path.isdir(dest) or os.listdir(dest)):
+            raise Refused("the place to unpack into is not an empty folder")
         os.makedirs(dest, exist_ok=True)
         top = os.path.realpath(dest)
         for kind in ("file", "link"):  # links last: nothing is ever written through one

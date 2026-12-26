@@ -18,7 +18,7 @@ Python 3.11 or later. The tool imports nothing outside the standard library. Bui
 | Registry | `harness registry` | Which providers, models and plans this machine's settings name, and which lanes those settings allow. It reads settings; it does not test a sign-in. |
 | Settings | `harness config` | The tool's five settings files each come from three layers (the tool, the project, the person). `harness config show` prints every value with the layer it came from. |
 | Content gate | `harness content check` | Looks for a person's private terms in the files a repository tracks and, when asked (`--history`), in everything git holds. The terms live only on their machine and are never printed. It finds only the terms it is given, skips what the project excludes, folds case for ASCII letters only, and has to be run before publishing to be of use. |
-| Selftest | `harness selftest` | 572 cases. Each has a verdict it must reach (pass on good input, fail on bad input, or "error" when it cannot judge) and, for all but twelve, text the reason must contain. |
+| Selftest | `harness selftest` | 577 cases. Each has a verdict it must reach (pass on good input, fail on bad input, or "error" when it cannot judge) and, for all but twelve, text the reason must contain. |
 
 The full list, with options, is in [docs/COMMANDS.md](docs/COMMANDS.md).
 
@@ -28,18 +28,18 @@ The full list, with options, is in [docs/COMMANDS.md](docs/COMMANDS.md).
 git clone REPOSITORY-URL countersign
 cd countersign
 bin/harness --help          # lists the commands
-bin/harness selftest        # 572 cases, a few minutes
+bin/harness selftest        # 577 cases, a few minutes
 ```
 
 To use it from another project, install it and run `harness` there:
 
 ```sh
 uv tool install .           # from the clone; or: python -m pip install .
-harness selftest            # the same 572 cases, run from the installed copy
+harness selftest            # the same 577 cases, run from the installed copy
 harness config show         # in your project: every setting and the layer it came from
 ```
 
-An installed copy carries its controls as one archive, packed from `fixtures/` when the package is built. `harness selftest` there unpacks them into a private temporary folder, checking every byte, runs them, removes the folder, and says on its last line where its controls came from. With uv, keep the default link mode; `--link-mode symlink` makes the tool refuse its own settings files as links.
+An installed copy carries its controls as one archive, packed from `fixtures/` when the package is built. `harness selftest` there unpacks them into a private temporary folder, checking every byte, runs them, removes the folder, and says in its result line where its controls came from. A build stops if `fixtures/` holds a file git does not track. Two ways of installing are not supported, because the tool refuses its own settings files when they are links: uv's `--link-mode symlink` and setuptools' `editable_mode=strict`.
 
 ## State
 
@@ -47,11 +47,12 @@ Version 0.1.0. This is the core of a tool built and used inside a private lab re
 
 | Check | Result |
 |---|---|
-| `bin/harness selftest`, macOS, Python 3.13 | 572 pass |
-| `bin/harness selftest`, macOS, Python 3.11 | 572 pass |
+| `bin/harness selftest`, macOS, Python 3.13 | 577 pass |
+| `bin/harness selftest`, macOS, Python 3.11 | 577 pass |
 | `bin/harness selftest`, Linux (GitHub's runners), Python 3.11 and 3.13 | all pass; run on every push |
-| `proofs/installed-copy.py`, macOS, Python 3.11 and 3.13 | a wheel, a source distribution and a wheel built from it carry the same controls archive; installed into a fresh environment, `harness selftest` runs the same 572 cases with the same verdicts as the checkout |
-| The same check on Linux | part of every push's run |
+| `proofs/installed-copy.py`, macOS, Python 3.11 and 3.13 | a wheel, a source distribution and a wheel built from it carry the same controls archive; installed into a fresh environment, `harness selftest` runs the same 577 cases with the same verdicts as the checkout |
+| The same check on Linux, Python 3.11 | part of every push's run |
+| `proofs/controls-archive-mutations.py`, macOS and Linux | 55 breakages of the archive code, each caught by the expected cases; run on every push |
 | Windows | not run; not supported yet |
 
 Known gaps: the launcher described above; the contracts and design documents that the code's comments point to are not published here yet; a settings file may hold a key the tool does not know and is told nothing.

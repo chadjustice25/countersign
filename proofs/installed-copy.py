@@ -10,9 +10,15 @@ tree, a source distribution, and a wheel from that source distribution. The chec
   plus the archive;
 - the source distribution carries the archive and not fixtures/;
 - the wheel that came by way of the source distribution, installed into a fresh environment,
-  runs `harness selftest` from an empty folder with the same controls and the same verdicts as
-  `bin/harness selftest` here, says its controls came from the package's archive, and leaves
-  the installed files and the empty folder as they were.
+  runs `harness selftest` with the same controls and the same verdicts as `bin/harness selftest`
+  here, and says its controls came from the package's archive. It runs inside another git
+  repository, with the temporary folder in there too and GIT_DIR set as a hook sets it, writes
+  nothing to its error stream, and leaves the installed files and that repository as they were
+  and the temporary folder empty, also when it is stopped halfway;
+- an editable install builds from either kind of source and packs nothing;
+- a build stops with one plain line when git does not track a file in fixtures/, when fixtures/
+  cannot be packed, and when the archive that came with the sources is damaged or missing, though
+  an earlier build left one.
 
 Needs the network once, to fetch setuptools into the build environment; the install itself is
 offline. Run from the repository's root: python3 proofs/installed-copy.py
@@ -20,11 +26,14 @@ offline. Run from the repository's root: python3 proofs/installed-copy.py
 import fnmatch
 import hashlib
 import os
+import re
 import shutil
+import signal
 import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import zipfile
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -50,9 +59,12 @@ def step(ok: bool, text: str) -> bool:
     return ok
 
 
-def run(argv: list, cwd: str, **more: object) -> subprocess.CompletedProcess:
-    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV")}
-    return subprocess.run(argv, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **more)
+def clean_env(**more: str) -> dict:
+    return dict({k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV")}, **more)
+
+
+def run(argv: list, cwd: str, **env: str) -> subprocess.CompletedProcess:
+    return subprocess.run(argv, cwd=cwd, env=clean_env(**env), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
 
 def must(argv: list, cwd: str) -> str:
@@ -81,13 +93,78 @@ def tree_of(folder: str) -> dict:
     return found
 
 
-def controls_run(argv: list, cwd: str) -> tuple:
-    """(exit code, each control's verdict word by name, the result line) of a selftest run."""
-    p = run(argv, cwd)
+def refused_build(builder: str, source: str, out: str, why: str, label: str) -> None:
+    """The build must stop with its own ERROR line, saying why, and no traceback."""
+    os.makedirs(out)
+    p = run([builder, "-c", HOOK, "build_wheel", out], source)
+    said = p.stderr.decode("utf-8", "replace")
+    line = next((x for x in said.splitlines() if x.startswith("ERROR build:")), "no ERROR line")
+    step(p.returncode != 0 and why in line and "Traceback" not in said and not os.listdir(out),
+         f"{label}: the build stops: {line[:170]}")
+
+
+def bad_builds(tmp: str, builder: str, tree: str, unpacked: str, archive_name: str) -> None:
+    """The editable install from both kinds of source, and the builds that must not end in a package."""
+    def copy(of: str, name: str) -> str:
+        shutil.copytree(of, os.path.join(tmp, name), symlinks=True, ignore=shutil.ignore_patterns("build", "*.egg-info"))
+        return os.path.join(tmp, name)
+
+    for label, of in (("the tree", tree), ("an unpacked source distribution", unpacked)):
+        out = os.path.join(tmp, "editable-" + label.split()[-1])
+        os.mkdir(out)
+        wheel = os.path.join(out, must([builder, "-c", HOOK, "build_editable", out], copy(of, "from-" + label.split()[-1])).split()[-1])
+        with zipfile.ZipFile(wheel) as zf:
+            step(not any(n.endswith(archive_name) for n in zf.namelist()), f"an editable install from {label} builds, and packs no archive")
+
+    clone = copy(tree, "clone")
+    for argv in (["init", "-q"], ["add", "-A", "-f"]):
+        must(["git"] + argv, clone)
+    with open(os.path.join(clone, ".gitignore"), "a", encoding="utf-8") as fh:
+        fh.write("\n.DS_Store\n")
+    with open(os.path.join(clone, "fixtures", "module", ".DS_Store"), "wb") as fh:
+        fh.write(b"x")
+    refused_build(builder, clone, os.path.join(tmp, "out-untracked"), "not in git", "a file git ignores among the controls")
+
+    odd = copy(tree, "odd")
+    os.symlink("/etc/hosts", os.path.join(odd, "fixtures", "module", "hosts"))
+    refused_build(builder, odd, os.path.join(tmp, "out-odd"), "points outside the folder", "a link out of fixtures/")
+
+    hollow = copy(tree, "hollow")
+    shutil.rmtree(os.path.join(hollow, "fixtures"))
+    os.mkdir(os.path.join(hollow, "fixtures"))
+    refused_build(builder, hollow, os.path.join(tmp, "out-hollow"), "holds no controls", "an empty fixtures/")
+
+    damaged = copy(unpacked, "damaged")
+    with open(os.path.join(damaged, "harnesslib", archive_name), "r+b") as fh:
+        fh.truncate(100_000)
+    refused_build(builder, damaged, os.path.join(tmp, "out-damaged"), "is refused", "a source distribution whose archive was cut short")
+
+    stale = copy(unpacked, "stale")
+    os.makedirs(os.path.join(stale, "build", "lib", "harnesslib"))
+    os.replace(os.path.join(stale, "harnesslib", archive_name), os.path.join(stale, "build", "lib", "harnesslib", archive_name))
+    refused_build(builder, stale, os.path.join(tmp, "out-stale"), "no fixtures/ folder", "an archive only an earlier build left")
+
+
+def stopped_halfway(argv: list, cwd: str, temp: str, **env: str) -> None:
+    """SIGTERM once the controls are unpacked: the exit code of a stopped run, and nothing left behind."""
+    p = subprocess.Popen(argv, cwd=cwd, env=clean_env(**env), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    until = time.monotonic() + 60
+    while time.monotonic() < until and p.poll() is None and not any(
+            os.path.isfile(os.path.join(temp, n, "bin", "harness")) for n in os.listdir(temp)):
+        time.sleep(0.05)
+    time.sleep(1)
+    p.send_signal(signal.SIGTERM)
+    code = p.wait(60)
+    step(code == 143 and not os.listdir(temp), f"stopped halfway: exit {code}, {len(os.listdir(temp))} temporary folder(s) left")
+
+
+def controls_run(argv: list, cwd: str, **env: str) -> tuple:
+    """(exit code, each control's verdict word by name, the result line, the error stream) of a selftest run."""
+    p = run(argv, cwd, **env)
     lines = p.stdout.decode("utf-8", "replace").splitlines()
     verdicts = {line.split()[1].rstrip(":"): line.split()[0] for line in lines if line.startswith(("ok ", "BAD "))}
     last = ([line for line in lines + p.stderr.decode("utf-8", "replace").splitlines() if "selftest:" in line] or ["no result line"])[-1]
-    return p.returncode, verdicts, last
+    return p.returncode, verdicts, last, p.stderr.decode("utf-8", "replace").strip()
 
 
 def main() -> int:
@@ -115,6 +192,8 @@ def main() -> int:
         rebuilt = os.path.join(out["rebuilt"], must([builder, "-c", HOOK, "build_wheel", out["rebuilt"]],
                                                      os.path.join(tmp, "unpacked", top)).split()[-1])
 
+        bad_builds(tmp, builder, source, os.path.join(tmp, "unpacked", top), controls.ARCHIVE_NAME)
+
         packed_now = os.path.join(tmp, "now.zip")
         controls.build(os.path.join(REPO, "fixtures"), packed_now)
         with open(packed_now, "rb") as fh:
@@ -141,18 +220,27 @@ def main() -> int:
         step(not installed.startswith(REPO + os.sep) and not os.path.exists(os.path.join(os.path.dirname(installed), "fixtures")),
              "the installed copy is outside the checkout and has no fixtures/ beside it")
         before = tree_of(installed)
-        empty = os.path.join(tmp, "empty")
-        os.mkdir(empty)
-        code, there, said = controls_run([os.path.join(os.path.dirname(python), "harness"), "selftest"], empty)
-        step(code == 0 and said.startswith("PASS selftest:") and said.endswith("controls from the package's archive"),
-             f"installed, from an empty folder: exit {code}: {said[:160]}")
-        step(tree_of(installed) == before and not os.listdir(empty), "the run left the installed files and the empty folder as they were")
-        code, here, said = controls_run([sys.executable, os.path.join(REPO, "bin", "harness"), "selftest"], REPO)
+        project = os.path.join(tmp, "project")
+        temp = os.path.join(project, "tmp")
+        os.makedirs(temp)
+        must(["git", "init", "-q"], project)
+        project_before = tree_of(project)
+        command, inside_it = [os.path.join(os.path.dirname(python), "harness"), "selftest"], {"TMPDIR": temp, "GIT_DIR": os.path.join(project, ".git")}
+        code, there, said, errors = controls_run(command, project, **inside_it)
+        step(code == 0 and said.startswith("PASS selftest:") and said.endswith("controls from the package's archive") and not errors,
+             f"installed, inside another repository: exit {code}: {said[:160]}" + (f"; error stream: {errors[:160]}" if errors else ""))
+        step(tree_of(installed) == before and tree_of(project) == project_before and not os.listdir(temp),
+             f"the run left the installed files and the repository as they were, and {len(os.listdir(temp))} temporary folder(s)")
+        stopped_halfway(command, project, temp, **inside_it)
+        told = said
+        code, here, said, _ = controls_run([sys.executable, os.path.join(REPO, "bin", "harness"), "selftest"], REPO)
         step(code == 0 and said.startswith("PASS selftest:") and said.endswith("controls from the checkout"),
              f"in the checkout: exit {code}: {said[:160]}")
         apart = sorted(n for n in set(here) | set(there) if here.get(n) != there.get(n))
         step(bool(here) and not apart, f"the same {len(here)} control(s) with the same verdicts in both"
                                        + (f"; not so: {apart[:6]}" if apart else ""))
+        counts = [re.sub(r", slowest hook process \d+ ms|; controls from .*", "", line) for line in (told, said)]
+        step(counts[0] == counts[1], f"the two result lines say the same but for the time and the place: {counts[0][:140]}")
     version = "%d.%d.%d" % sys.version_info[:3]
     if problems:
         print(f"FAIL installed-copy: {len(problems)} check(s) wrong on Python {version}: {problems[0][:160]}")

@@ -1,6 +1,7 @@
 # The selftest on every push, on Linux, for the oldest supported Python and a current one, and an
-# install check: the installed copy must run the same controls as the checkout. macOS runs when asked for (workflow_dispatch) and on version tags: its minutes are
-# billed at ten times Linux's while the repository is private.
+# install check: the installed copy must run the same controls as the checkout. macOS runs when asked
+# for (workflow_dispatch) and on version tags: its minutes are billed at ten times Linux's while the
+# repository is private.
 name: ci
 
 on:
@@ -59,6 +60,8 @@ jobs:
       # Wheel, source distribution and a wheel from it; installed; its selftest beside the checkout's.
       - name: An installed copy runs the same controls as the checkout
         run: python proofs/installed-copy.py
+      - name: Each rule of the controls archive, broken, is noticed
+        run: python proofs/controls-archive-mutations.py
       - name: Install from the tree, as a person would
         run: python -m pip install .
       - name: The installed command finds its settings and its controls from an empty folder
