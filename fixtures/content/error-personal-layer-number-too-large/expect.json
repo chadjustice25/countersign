@@ -1,0 +1,4 @@
+{
+ "verdict": "ERROR",
+ "reason_contains": "is not valid JSON: a number in it is too large to be a finite number"
+}

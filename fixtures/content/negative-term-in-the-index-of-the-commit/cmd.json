@@ -1,0 +1,29 @@
+{
+ "argv": [
+  "check"
+ ],
+ "git": true,
+ "env": {
+  "GIT_INDEX_FILE": ".git/next-index"
+ },
+ "steps": [
+  {
+   "git": [
+    "read-tree",
+    "--index-output=.git/next-index",
+    "HEAD"
+   ]
+  },
+  {
+   "write": {
+    "new.txt": "clean\n"
+   }
+  },
+  {
+   "git": [
+    "add",
+    "-A"
+   ]
+  }
+ ]
+}

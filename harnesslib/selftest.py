@@ -1,6 +1,6 @@
 """`harness selftest`: run every control fixture and require each verdict and exact reason.
 
-A gate that has only passed is not a gate. Layout (docs/harness/CONTRACTS.md §2.4):
+A gate that has only passed is not a gate. Layout (docs/CONTRACTS.md §2.4):
   harness/fixtures/<gate-name>/positive[-<slug>]/   must PASS
   harness/fixtures/<gate-name>/negative-<slug>/     must FAIL with expect.json's reason
   harness/fixtures/<gate-name>/error-<slug>/        must give ERROR (the gate could not judge)
@@ -787,9 +787,9 @@ def run_registry(case_dir: str, tmp: str, expect: Dict[str, object]) -> Run:
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     write_files(root, cmd.get("write") or {})  # type: ignore[arg-type]  # written here: a case keeps no .claude/ path
     modes = {os.path.join(root, *str(rel).split("/")): int(str(m), 8) for rel, m in (cmd.get("modes") or {}).items()}  # type: ignore[union-attr]
+    before = snapshot_tree(root)  # before the modes: a case's file may be one that cannot be read
     for path, mode in modes.items():  # e.g. a folder sync may not write in, as a sandbox refuses one
         os.chmod(path, mode)
-    before = snapshot_tree(root)
     try:
         p = subprocess.run([sys.executable, HARNESS_BIN, "registry"] + list(cmd["argv"]) + ["--root", root],  # type: ignore[arg-type]
                            cwd=tmp, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -858,11 +858,8 @@ def run_config(case_dir: str, tmp: str, expect: Dict[str, object]) -> Run:
         if str(word) in jtext:
             run.problems.append(f"the --json output holds {word!r}, which output_lacks names")
     if "content" in cmd["argv"]:  # type: ignore[operator]
-        for n, term in enumerate(case_terms(os.path.join(case_dir, "personal", "content.json"),
-                                            os.path.join(case_dir, "project", ".harness", "content.json")), 1):
-            for label, printed in (("text", text), ("--json", jtext)):
-                if term.lower() in printed.lower():
-                    run.problems.append(f"the {label} output holds string {n} of the case's private ones")
+        run.problems += leaked(case_terms(os.path.join(case_dir, "personal", "content.json"),
+                                          os.path.join(case_dir, "project", ".harness", "content.json")), text, jtext)
     if expect.get("json"):
         try:
             data = json.loads(jtext.splitlines()[0])
@@ -876,24 +873,55 @@ def run_config(case_dir: str, tmp: str, expect: Dict[str, object]) -> Run:
     return run
 
 
+# The names a content layer's own keys have. As a key, one of these is the layer's shape and not private; as a
+# value, the same word is whatever the person wrote there, and is.
 CONTENT_KEYS = {"terms", "term", "word", "case_sensitive", "notes", "exclude"}
+
+
+def leaked(terms: List[str], text: str, jtext: str) -> List[str]:
+    """A problem for each private string that either output holds: as printed, and, for the JSON, as its
+    strings read once it is parsed too (an escape such as `\\u00e9` must not hide a letter)."""
+    def strings(node: object) -> Iterator[str]:
+        if isinstance(node, str):
+            yield node
+        elif isinstance(node, list):
+            for item in node:
+                yield from strings(item)
+        elif isinstance(node, dict):
+            for key, value in node.items():
+                yield str(key)
+                yield from strings(value)
+
+    read: List[str] = []
+    for line in jtext.splitlines():
+        try:
+            read += list(strings(json.loads(line)))
+        except ValueError:
+            pass
+    problems: List[str] = []
+    for n, term in enumerate(terms, 1):
+        for label, printed in (("text", text), ("--json", jtext), ("--json", "\n".join(read))):
+            problem = f"the {label} output holds string {n} of the case's private ones"
+            if (term.lower() in printed.lower() or term.upper() in printed.upper()) and problem not in problems:
+                problems.append(problem)
+    return problems
 
 
 def case_terms(personal: str, project: str) -> List[str]:
     """What a content case must never print: every string in its personal layer, keys included (a list
-    written in the wrong shape has terms for keys), apart from the layer's own key names and its
-    `exclude`; and whatever a committed layer has under `terms`. A layer that is not JSON gives its
-    quoted strings; one that cannot be read has none."""
-    def strings(node: object, skip: Set[str]) -> Iterator[str]:
+    written in the wrong shape has terms for keys), apart from the layer's own key names where they are
+    keys, and its `exclude`; and whatever a committed layer has under `terms`. A layer that is not JSON
+    gives its quoted strings; one that cannot be read has none."""
+    def strings(node: object, skip: Set[str]) -> Iterator[Tuple[str, bool]]:  # (the string, whether it is a key)
         if isinstance(node, str):
-            yield node
+            yield node, False
         elif isinstance(node, list):
             for item in node:
                 yield from strings(item, skip)
         elif isinstance(node, dict):
             for key, value in node.items():
                 if key not in skip:
-                    yield key
+                    yield key, True
                     yield from strings(value, skip)
 
     out: List[str] = []
@@ -905,22 +933,24 @@ def case_terms(personal: str, project: str) -> List[str]:
             continue
         try:
             data = json.loads(raw)
-        except ValueError:
+        except (ValueError, RecursionError):
             data = None
         if committed:
             found = list(strings(data.get("terms") if isinstance(data, dict) else None, set()))
         else:  # the quoted strings as written too: a key named twice, or a file that is not JSON
             quoted = []
-            for s in re.findall(r'"((?:[^"\\]|\\.)*)"', raw):  # with its escapes read, where they can be
+            for m in re.finditer(r'"((?:[^"\\]|\\.)*)"(\s*:)?', raw):  # with its escapes read, where they can be
                 try:
-                    quoted.append(json.loads(f'"{s}"'))
+                    quoted.append((json.loads(f'"{m.group(1)}"'), bool(m.group(2))))
                 except ValueError:
-                    quoted.append(s)
-            found = list(strings(data, {"exclude"})) + [s for s in quoted
-                                                        if not (isinstance(data, dict) and s in map(str, data.get("exclude") or []))]
-        for text in found:
+                    quoted.append((m.group(1), bool(m.group(2))))
+            left_out = set(map(str, data.get("exclude") or [])) if isinstance(data, dict) and isinstance(data.get("exclude"), list) else set()
+            found = list(strings(data, {"exclude"})) + [(s, key) for s, key in quoted if s not in left_out]
+        for text, key in found:
+            if key and text in CONTENT_KEYS:
+                continue
             for part in re.split("[\ud800-\udfff]", text.strip()):  # around what no output can hold: the rest must not show
-                if len(part) >= 3 and part not in CONTENT_KEYS and part not in out:
+                if len(part) >= 3 and part not in out:
                     out.append(part)
     return out
 
@@ -951,7 +981,7 @@ def run_content(case_dir: str, tmp: str, expect: Dict[str, object]) -> Run:
 
         def commit(message: str) -> None:
             for args in (["add", "-A"], ["commit", "-q", "--allow-empty", "-m", message]):
-                subprocess.run(["git", "-C", root] + args, env=who, check=True, stdin=subprocess.DEVNULL,
+                subprocess.run(["git", *QUIET_GIT, "-C", root] + args, env=who, check=True, stdin=subprocess.DEVNULL,
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         subprocess.run(["git", "init", "-q", root], check=True, stdin=subprocess.DEVNULL)
         commit(str(cmd.get("message", "fixture")))
@@ -971,10 +1001,13 @@ def run_content(case_dir: str, tmp: str, expect: Dict[str, object]) -> Run:
                 for rel in step["remove"]:
                     if not step.get("if_there") or os.path.lexists(os.path.join(root, *str(rel).split("/"))):
                         os.remove(os.path.join(root, *str(rel).split("/")))
+            elif "rmdir" in step:
+                for rel in step["rmdir"]:
+                    os.rmdir(os.path.join(root, *str(rel).split("/")))
             elif "commit" in step:
                 commit(str(step["commit"]))
             elif "git" in step or "git_fails" in step:  # git_fails: a merge that stops on a conflict
-                subprocess.run(["git", "-C", root] + [str(a) for a in step.get("git") or step["git_fails"]], env=who,
+                subprocess.run(["git", *QUIET_GIT, "-C", root] + [str(a) for a in step.get("git") or step["git_fails"]], env=who,
                                check="git" in step, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             elif "link" in step:  # {path: target}: what is at path, a folder too, gives way to a link
                 for rel, target in step["link"].items():
@@ -984,6 +1017,42 @@ def run_content(case_dir: str, tmp: str, expect: Dict[str, object]) -> Run:
                     elif os.path.lexists(at):
                         os.remove(at)
                     os.symlink(str(target), at)
+            elif "craft" in step:  # an object git reads and would not write: a header line added, or text put after one
+                kind = str(step["craft"])
+                raw = subprocess.run(["git", "-C", root, "cat-file", kind, str(step["of"])], check=True,
+                                     stdout=subprocess.PIPE).stdout
+                if "replace" in step:  # [old, new]: the first place the old text stands, in the bytes named
+                    old, new = (str(s).encode(str(step.get("bytes", "utf-8"))) for s in step["replace"])
+                    if old not in raw:
+                        raise ValueError(f"cmd.json craft: nothing to replace in the {kind}")
+                    raw = raw.replace(old, new, 1)
+                head, gap, rest = raw.partition(b"\n\n")
+                if "header" in step:
+                    head += b"\n" + str(step["header"]).encode()
+                elif "replace" in step:
+                    pass
+                else:
+                    rows = head.split(b"\n")
+                    at = [i for i, row in enumerate(rows) if row.startswith(str(step["after"]).encode() + b" ")][0]
+                    rows[at] += str(step["text"]).encode()
+                    head = b"\n".join(rows)
+                made = subprocess.run(["git", "-C", root, "hash-object", "--literally", "-t", kind, "-w", "--stdin"],
+                                      input=head + gap + rest, check=True, stdout=subprocess.PIPE).stdout.decode().strip()
+                subprocess.run(["git", "-C", root, "update-ref", str(step["ref"]), made], check=True,
+                               stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            elif "craft_tree" in step:  # a folder list git reads and would not write, in a commit of its own on HEAD
+                spec = step["craft_tree"]
+                listed = b""
+                for mode, name, of in spec["entries"]:  # of: what the entry names, as `git rev-parse` takes it
+                    sha = subprocess.run(["git", "-C", root, "rev-parse", "--verify", str(of)], check=True,
+                                         stdout=subprocess.PIPE).stdout.decode().strip()
+                    listed += f"{mode} {name}".encode() + b"\0" + bytes.fromhex(sha)
+                made = subprocess.run(["git", "-C", root, "hash-object", "--literally", "-t", "tree", "-w", "--stdin"],
+                                      input=listed, check=True, stdout=subprocess.PIPE).stdout.decode().strip()
+                made = subprocess.run(["git", "-C", root, "commit-tree", made, "-p", "HEAD", "-m", str(spec.get("message", "crafted"))],
+                                      env=who, check=True, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE).stdout.decode().strip()
+                subprocess.run(["git", "-C", root, "update-ref", str(spec["ref"]), made], check=True,
+                               stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             elif step.get("shallow"):  # as a clone of depth 1 is: HEAD's commit is the edge
                 head = subprocess.run(["git", "-C", root, "rev-parse", "HEAD"], check=True, stdout=subprocess.PIPE).stdout
                 with open(os.path.join(root, ".git", "shallow"), "wb") as fh:
@@ -1008,10 +1077,7 @@ def run_content(case_dir: str, tmp: str, expect: Dict[str, object]) -> Run:
     terms = case_terms(os.path.join(case_dir, "personal", "content.json"),
                        os.path.join(case_dir, "project", ".harness", "content.json"))
     terms += [str(w) for w in cmd.get("never_printed") or []]  # type: ignore[union-attr]
-    for n, term in enumerate(terms, 1):  # the rule the gate exists for: where a term is, never what it is
-        for label, printed in (("text", text), ("--json", jtext)):
-            if term.lower() in printed.lower():
-                run.problems.append(f"the {label} output holds string {n} of the case's private ones")
+    run.problems += leaked(terms, text, jtext)  # the rule the gate exists for: where a term is, never what it is
     try:
         data = json.loads(jtext.splitlines()[0])
     except (ValueError, IndexError):
@@ -1085,6 +1151,8 @@ def run_lint(case_dir: str, tmp: str, expect: Dict[str, object]) -> Run:
     return run
 
 
+# A commit may start git's own upkeep and leave it running, in the folder a control compares before and after.
+QUIET_GIT = ("-c", "maintenance.auto=false")
 GIT_FIXED = {"GIT_AUTHOR_NAME": "fixture", "GIT_AUTHOR_EMAIL": "fixture@invalid", "GIT_COMMITTER_NAME": "fixture",
              "GIT_COMMITTER_EMAIL": "fixture@invalid", "GIT_AUTHOR_DATE": "2026-01-01T00:00:00+0000",
              "GIT_COMMITTER_DATE": "2026-01-01T00:00:00+0000"}

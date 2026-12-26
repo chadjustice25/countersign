@@ -432,6 +432,13 @@ def providers_of_model(reg: Dict[str, Any], model: Optional[str]) -> List[str]:
     return out
 
 
+def metered_pool(provider: Optional[Dict[str, Any]], name: str) -> str:
+    """Whose money a metered call on this provider is: a plan that spills at its limit bills the pool it spills to (D83)."""
+    limit = (provider or {}).get("at_limit")
+    target = limit.get("spill_to") if isinstance(limit, dict) and (provider or {}).get("billing") == "plan" else None
+    return target if isinstance(target, str) else name
+
+
 def provider_of_model(reg: Dict[str, Any], model: Optional[str]) -> Optional[str]:
     """The provider that bills a model, or None when unknown: no entry, or entries on more than
     one provider, since the pool is set by how the engine is signed in, not by the model (D82)."""
@@ -554,10 +561,12 @@ def plan_sync(reg: Dict[str, Any], root: str) -> Tuple[Dict[str, str], List[str]
 
 
 def read_text(path: str) -> Optional[str]:
+    """The file's text; None only when no file is there. One that is there and cannot be read raises OSError: taken for
+    absent, a person's own file would be written over. Bytes that are not UTF-8 are replaced: no marker is lost by it."""
     try:
-        with open(path, encoding="utf-8") as fh:
+        with open(path, encoding="utf-8", errors="replace") as fh:
             return fh.read()
-    except OSError:
+    except (FileNotFoundError, NotADirectoryError):
         return None
 
 
@@ -635,8 +644,13 @@ def main(argv: List[str]) -> int:
               f"{len(reg['lanes'])} lane(s), {runnable} runnable here; 0 errors{warn}")
         return r.PASS
 
-    writes, removes, conflicts, same = plan_sync(reg, root)
     rel = lambda p: os.path.relpath(p, root)  # noqa: E731
+    try:
+        writes, removes, conflicts, same = plan_sync(reg, root)
+    except OSError as exc:  # before anything is written: what cannot be read may be a person's own
+        print(r.clip_ids(f"ERROR registry: cannot read {rel(str(exc.filename or root))}: {exc.strerror or exc}, so whether it is "
+                         "a generated lane file is not known; nothing was written or removed"), file=sys.stderr)
+        return r.ERROR
     if conflicts:
         for p in conflicts:
             print(f"error {rel(p)}: hand-written file (no generated marker) where a lane would go", file=sys.stderr)

@@ -1,0 +1,22 @@
+#!/bin/sh
+# Secret scan of the staged changes before every commit (D47).
+# Enable once per clone:  git config core.hooksPath scripts/git-hooks
+# It uses the gitleaks that is installed and does not check its version; CI uses the pinned one.
+# Fails closed: if gitleaks is missing, the commit stops (D45's rule for
+# enforcing guards). Override one commit, deliberately: git commit --no-verify
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "pre-commit: gitleaks is not installed, so the secret scan cannot run." >&2
+  echo "  macOS:   brew install gitleaks" >&2
+  echo "  Windows: winget install Gitleaks.Gitleaks   (or scoop install gitleaks)" >&2
+  echo "Commit stopped. To commit without the scan this once: git commit --no-verify" >&2
+  exit 1
+fi
+
+if ! gitleaks git --pre-commit --staged --redact --no-banner --verbose; then
+  echo "" >&2
+  echo "pre-commit: gitleaks found a possible secret in the staged changes (shown redacted above)." >&2
+  echo "Remove it from the file and unstage it, or, if it is a false positive, add its" >&2
+  echo "fingerprint to .gitleaksignore. Commit stopped." >&2
+  exit 1
+fi

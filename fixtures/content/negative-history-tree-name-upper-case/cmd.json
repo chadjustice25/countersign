@@ -1,0 +1,23 @@
+{
+ "argv": [
+  "check",
+  "--history",
+  "--range",
+  "HEAD..refs/heads/crafted"
+ ],
+ "git": true,
+ "steps": [
+  {
+   "commit": "a second commit"
+  },
+  {
+   "craft": "commit",
+   "of": "HEAD",
+   "replace": [
+    "tree 79a5f94c68b429633259807c512e3a1b41f524c7",
+    "tree 79A5F94C68B429633259807C512E3A1B41F524C7"
+   ],
+   "ref": "refs/heads/crafted"
+  }
+ ]
+}

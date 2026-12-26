@@ -1,6 +1,6 @@
 """`harness lint [<spec.md|dir>...] [--parallel] [--agents] [--root DIR] [--json]`: check task specs before anything runs (B3).
 
-A task spec is the work order (docs/harness/CONTRACTS.md §1): a `harness-spec` JSON header plus
+A task spec is the work order (docs/CONTRACTS.md §1): a `harness-spec` JSON header plus
 prose sections. Lint checks each spec on its own, then the specs given together as a batch, and
 (with --agents, or with no paths) the generated lane files. With no paths it lints every spec in
 the project's task folder (`tasks_dir`, files matching `spec_file_pattern`) and the lane files.

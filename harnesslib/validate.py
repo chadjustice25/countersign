@@ -3,7 +3,7 @@
 A rule set is a JSON file in harnesslib/rules/. Its "record" schema applies to every
 record (an element of a JSON array, or a line of a JSONL file); "unique" checks a
 field across every record in every file given, so one call over all of a run's
-lane files is also the claim registry. Contract: docs/harness/CONTRACTS.md §3, §5.
+lane files is also the claim registry. Contract: docs/CONTRACTS.md §3, §5.
 
 Schema keywords (a small subset of JSON Schema, plus four of our own):
   type, const, enum, pattern, format (date|datetime|url), minimum, maximum,

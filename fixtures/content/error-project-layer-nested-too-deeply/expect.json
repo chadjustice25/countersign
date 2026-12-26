@@ -1,0 +1,7 @@
+{
+ "verdict": "ERROR",
+ "reason_contains": "is not valid JSON",
+ "output_lacks": [
+  "Traceback"
+ ]
+}

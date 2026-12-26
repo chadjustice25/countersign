@@ -1,0 +1,9 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "appended attempt",
+ "record": {
+  "cost": {
+   "provider": "openrouter"
+  }
+ }
+}

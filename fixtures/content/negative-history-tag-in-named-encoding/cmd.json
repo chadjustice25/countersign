@@ -1,0 +1,21 @@
+{
+ "argv": [
+  "check",
+  "--history"
+ ],
+ "git": true,
+ "tag_message": "a first tag",
+ "steps": [
+  {
+   "craft": "tag",
+   "of": "v1",
+   "replace": [
+    "a first tag",
+    "met at caf\u00e9-lab"
+   ],
+   "bytes": "latin-1",
+   "header": "encoding ISO-8859-1",
+   "ref": "refs/tags/crafted"
+  }
+ ]
+}

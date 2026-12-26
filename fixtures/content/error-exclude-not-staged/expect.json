@@ -1,0 +1,10 @@
+{
+ "verdict": "ERROR",
+ "reason_contains": "[exclude-not-staged]",
+ "output_contains": [
+  "1 pattern(s)"
+ ],
+ "output_lacks": [
+  "new.txt"
+ ]
+}

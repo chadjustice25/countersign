@@ -1,0 +1,4 @@
+{
+ "verdict": "ERROR",
+ "reason_contains": "ERROR registry: cannot read .claude/agents"
+}

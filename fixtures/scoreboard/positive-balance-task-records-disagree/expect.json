@@ -1,0 +1,25 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "PASS scoreboard",
+ "output_contains": [
+  "1 metered call(s) since the reading"
+ ],
+ "json": [
+  [
+   [
+    "pace",
+    "openrouter:balance",
+    "stopped"
+   ],
+   null
+  ],
+  [
+   [
+    "pace",
+    "openrouter:balance",
+    "unattributed_metered_attempts"
+   ],
+   1
+  ]
+ ]
+}

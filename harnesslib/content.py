@@ -6,7 +6,10 @@ information, so it lives only in the personal layer, `~/.config/harness/content.
 HARNESS_CONFIG_HOME), which is never committed. This command looks for the terms and says where
 each was found by file, line and the term's number in that list. It never prints a term: where a
 path holds one, the path is printed with `<term N>` in its place, and where terms overlap or touch
-there, all of them are covered by one mark. A character that is not printable is written as an
+there, all of them are covered by one mark. Covering takes no account of the case of any letter;
+a letter written as other characters (an accent apart from its letter) is not covered, apart from
+what its own lower case is written with. Two places
+that then read alike are numbered. A character that is not printable is written as an
 escape. No message names this machine's path to a layer: a home folder may itself be private.
 
 `content.json`, in the three layers of `harness config`:
@@ -18,7 +21,10 @@ escape. No message names this machine's path to a layer: a home folder may itsel
            Numbered from 1 in the order written.
   exclude  harness and project layers only. A list of path patterns (as fnmatch, on the path from
            the root with `/`; `*` crosses folders) that are not read. A personal layer cannot
-           add one: skipping a file is a project change, made in a commit that is reviewed.
+           add one: skipping a file is a project change, made in a commit that is reviewed. So in a
+           git checkout the patterns must be the project's own, in a content.json that is staged just
+           as it is on disk. Anything else is an ERROR, a change to its notes that is not staged
+           included: the next commit could hold the file and not the reason it was skipped.
   notes    free text. `harness config show content` prints neither the terms nor the notes.
 
 What is read, in a git checkout: every file git tracks under the root (or under the paths given),
@@ -30,7 +36,9 @@ at, not followed. Each file's own path is read as well. Files git does not track
 root that is not a git checkout is walked instead (`.git` folders skipped; a link to a folder is
 read as a link). A path given is taken from the current directory and must be under the root, with
 no link among the folders on the way to it. git is run on the repository at the root, whatever
-GIT_DIR and the like say. A submodule is another repository: it is
+GIT_DIR and the like say; only an index in that repository's own git folder, where git makes one
+for a hook of `git commit -a` or of a commit of some paths, is followed, since the commit is made of it.
+One elsewhere is an ERROR, unless GIT_DIR says it is another repository's. A submodule is another repository: it is
 an ERROR unless a committed layer excludes it. Reading nothing is an ERROR, never a PASS.
 
 With --history, what git holds is read as well, each object once: every commit (author, committer,
@@ -39,9 +47,19 @@ so is a binary one, every full path a commit held (a term of several folders is 
 later removed), every annotated tag, and the name of every ref. The default is every branch and
 tag, local and remote-tracking, and HEAD; `--range` narrows it to a commit or a range such as
 `A..B`, and `--range=--all` adds the other refs (notes, the stash). A range with no commit in it
-is an ERROR. A file still in the tree is then reported twice: as the file, and as
-history. Replaced objects and grafts are not followed, and a shallow clone is an ERROR: what is
-not here cannot be read.
+is an ERROR. The names of all refs are read whatever the range. A range gives the commits and the files it adds; each of its commits' folders is read
+whole all the same, so a path made of a folder kept from before the range is still found. A file
+whose content was there before the range is not read again under a name the range gives it: check
+the whole history, not a range, before a repository is made public. A file still in the tree is
+then reported twice: as the file, and as history. A commit or tag that names an encoding for its
+text is read as its bytes and as that text. The encodings read are UTF-8 and those of one byte a
+letter (ASCII, ISO-8859, Windows-125x, KOI8-R, -T and -U); any other is an ERROR, and so are bytes that are no
+letter in the one named. Replaced objects and grafts are not followed, and a shallow clone is an
+ERROR, as is a clone that lacks an object it is asked for: what is not here cannot be read. Only a
+repository that names its objects by SHA-1 (git's default) has its history read; one that uses SHA-256 is an ERROR.
+
+A term is looked for as the bytes it has in UTF-8. In a file kept in an encoding that writes its
+letters otherwise, such as UTF-16, it is not found.
 
 Findings, each with an id a control can assert: private-term (file:line), private-term-path,
 private-term-history (a commit and which part of it, a stored file and line, a name in a folder,
@@ -51,11 +69,12 @@ personal-not-allowed.
 
 Result line `PASS|FAIL|ERROR content: ...`; exit 0 PASS, 1 FAIL (a term was found, or a committed
 layer holds terms), 3 ERROR (nothing could be judged: no terms in effect, the config is wrong or
-cannot be read, the arguments were not understood, a path given does not exist, nothing was read,
+cannot be read, an exclusion is not staged, the arguments were not understood, a path given does not exist, nothing was read,
 a submodule, a shallow clone, git failed).
 """
 from __future__ import annotations
 
+import codecs
 import fnmatch
 import functools
 import json
@@ -73,7 +92,7 @@ from harnesslib.config import Finding
 
 # `harness config show` prints how many values these hold, never the values. The notes are a person's own
 # words about their list, so they are held back with it.
-CONFIG_PRIVATE = (("terms",), ("notes",))
+CONFIG_PRIVATE = (("terms",), ("notes",), ("exclude",))  # a pattern often names what is private: a folder called after a project
 CONFIG_KEYS = ("terms", "exclude", "notes")  # any other key is counted, never named: it may be a misspelt `terms`
 MIN_TERM = 3
 MAX_LISTED = 200  # finding lines printed; the rest are counted (the JSON carries them all)
@@ -87,21 +106,72 @@ GIT_ENV = {"GIT_NO_REPLACE_OBJECTS": "1", "GIT_GRAFT_FILE": os.devnull, "GIT_LIT
 # Taken out of what git inherits: each would point git at another repository, index or set of refs than
 # the one at the root, or change how a path given is read. A hook and `git rebase -x` set some of them.
 GIT_DROPPED = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
-               "GIT_COMMON_DIR", "GIT_NAMESPACE", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS")
+               "GIT_COMMON_DIR", "GIT_NAMESPACE", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS",
+               "GIT_SHALLOW_FILE")  # the last: it would say where a clone's edge is written, and so hide one
 EMPTY_BLOB = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"  # `git add -N` names it without always storing it
 DEFAULT_RANGE = ("--branches", "--tags", "--remotes", "HEAD")
 REF_SETS = ("--all", "--branches", "--tags", "--remotes")
 OBJECT_NAME = re.compile(rb"[0-9a-f]{40}( |$)")
 
 
-def git_env() -> Dict[str, str]:
+@functools.lru_cache(maxsize=None)
+def commit_index(root: str) -> Optional[str]:
+    """The index GIT_INDEX_FILE names, when it lies in the git folder of the checkout at root; else None.
+
+    git makes one there for `git commit -a`, `-p` or with paths, and names it to the hook: that index, not the usual
+    one, is what the commit will hold."""
+    index, folder = named_index(root)
+    return index if index and os.path.realpath(os.path.dirname(index)) == folder else None
+
+
+def index_elsewhere(root: str) -> bool:
+    """Whether GIT_INDEX_FILE names an index outside this checkout's git folder that a commit here could be made of.
+
+    When GIT_DIR names another repository the setting is that one's (its hook called this command), and is not followed.
+    Without GIT_DIR, which git leaves out in a main checkout's hook, it is another's when this command was started in
+    another checkout and the index lies in that one's git folder: a hook there that checks a linked worktree (--root)."""
+    index, folder = named_index(root)
+    if not index or commit_index(root):
+        return False
+    other = os.environ.get("GIT_DIR")
+    if other:
+        return os.path.realpath(other) == folder
+    here, here_folder = named_index(os.getcwd())
+    return not here or here_folder == folder or os.path.realpath(os.path.dirname(here)) != here_folder
+
+
+@functools.lru_cache(maxsize=None)
+def named_index(root: str) -> Tuple[Optional[str], str]:
+    """The index GIT_INDEX_FILE names and the git folder of the checkout at root; (None, "") without either."""
+    named = os.environ.get("GIT_INDEX_FILE")
+    if not named:
+        return None, ""
+    found = []
+    for ask in ("--show-toplevel", "--absolute-git-dir"):
+        try:
+            p = subprocess.run(["git", "-C", root, "rev-parse", ask], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                               stdin=subprocess.DEVNULL, env=clean_env())
+        except OSError:
+            return None, ""
+        if p.returncode != 0:
+            return None, ""
+        found.append(os.fsdecode(p.stdout[:-1]))
+    return os.path.join(found[0], named), os.path.realpath(found[1])  # git takes a relative one from the checkout's top
+
+
+def clean_env() -> Dict[str, str]:
     return dict({k: v for k, v in os.environ.items() if k not in GIT_DROPPED}, **GIT_ENV)
+
+
+def git_env(root: str) -> Dict[str, str]:
+    index = commit_index(root)
+    return dict(clean_env(), GIT_INDEX_FILE=index) if index else clean_env()
 
 
 def git(root: str, *args: str) -> Tuple[int, bytes]:
     try:
         p = subprocess.run(["git", "-C", root] + list(args), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                           stdin=subprocess.DEVNULL, env=git_env())
+                           stdin=subprocess.DEVNULL, env=git_env(root))
     except OSError:
         return 127, b""
     return p.returncode, p.stdout
@@ -197,16 +267,23 @@ class Term:
         word = isinstance(item, dict) and item.get("word", False)
         exact = isinstance(item, dict) and item.get("case_sensitive", False)
         edge = rb"(?<![A-Za-z0-9_])%s(?![A-Za-z0-9_])" if word else b"%s"
-        body = edge % re.escape(text.encode("utf-8"))
+        plain = re.escape(text.encode("utf-8"))
+        body = edge % plain
         # on bytes, re.IGNORECASE folds the ASCII letters only: any other letter of a term matches as written
         flags = 0 if exact else re.IGNORECASE
         self.pattern = re.compile(body, flags)
-        self.every = re.compile(b"(?=(" + body + b"))", flags)  # every place it starts, overlapping ones too
+        # For covering a term in what is printed: every place it starts, overlapping ones too, and inside a longer
+        # word or in the other case as well, of any letter. `word` and `case_sensitive` say what is a finding;
+        # neither makes a term fit to print.
+        self.folded = "".join(fold(c) for c in text)
+        self.every = re.compile("(?=(" + re.escape(self.folded) + "))")
 
 
 class Hit:
-    def __init__(self, fid: str, where: str, term: int, line: Optional[int] = None):
-        self.id, self.where, self.term, self.line = fid, where, term, line
+    """One finding. `where` is what is printed, with terms covered, so two places can read alike there;
+    `place` is the path or name as it is, which tells them apart. It is never printed."""
+    def __init__(self, fid: str, where: str, term: int, line: Optional[int] = None, place: str = ""):
+        self.id, self.where, self.term, self.line, self.place = fid, where, term, line, place
 
     def text(self) -> str:
         at = f"{self.where}:{self.line}" if self.line is not None else self.where
@@ -214,6 +291,12 @@ class Hit:
 
     def obj(self) -> Dict[str, Any]:
         return {"id": self.id, "where": self.where, "line": self.line, "term": self.term}
+
+
+def fold(letter: str) -> str:
+    """One letter with its case taken away. By way of the upper case, since folding alone keeps two letters apart that
+    share one: a dotless `ı` is written `I` in capitals. Every letter's lower, upper and title case fold as it does."""
+    return letter.upper().casefold()
 
 
 def printable(text: str) -> str:
@@ -226,9 +309,18 @@ def masked(text: str, terms: List[Term]) -> str:
     """text with every term in it covered by `<term N>`: a path may be printed, a term never.
 
     Every match is found in the text as written, then stretches that touch or overlap are covered
-    as one, under the lowest number among them: nothing of a longer term shows beside a shorter one."""
-    data = text.encode("utf-8", "surrogateescape")
-    spans = sorted((m.start(1), m.end(1), t.number) for t in terms for m in t.every.finditer(data))
+    as one, under the lowest number among them: nothing of a longer term shows beside a shorter one.
+    A term that ends in `/` is covered too where the text stops just short of that `/`: a folder's
+    path is printed without one, and all but the last character of a term would be the term."""
+    reach = text if text.endswith("/") else text + "/"
+    # Letter by letter, with where each came from: one letter can fold to several (`İ` to an `i` and a dot).
+    folded, came_from = [], []
+    for i, letter in enumerate(reach):
+        for part in fold(letter):
+            folded.append(part)
+            came_from.append(i)
+    spans = sorted((came_from[m.start(1)], min(came_from[m.end(1) - 1] + 1, len(text)), t.number)
+                   for t in terms for m in t.every.finditer("".join(folded)))
     out, at, i = [], 0, 0
     while i < len(spans):
         start, end, number = spans[i]
@@ -236,10 +328,10 @@ def masked(text: str, terms: List[Term]) -> str:
         while i < len(spans) and spans[i][0] <= end:
             end, number = max(end, spans[i][1]), min(number, spans[i][2])
             i += 1
-        out.append(data[at:start] + b"<term %d>" % number)
+        out.append(text[at:start] + "<term %d>" % number)
         at = end
-    out.append(data[at:])
-    return printable(b"".join(out).decode("utf-8", "replace"))
+    out.append(text[at:])
+    return printable("".join(out).encode("utf-8", "surrogateescape").decode("utf-8", "replace"))
 
 
 def scan(data: bytes, terms: List[Term]) -> Iterator[Tuple[int, int]]:
@@ -348,6 +440,44 @@ def from_root(root: str, p: str) -> Optional[str]:
     return None
 
 
+def exclude_is_staged(root: str, loaded: Any) -> bool:
+    """Whether the `exclude` in effect is the project's own, in a content.json that is staged just as it is on disk.
+
+    The two are compared as bytes (but for line ends), and the staged one is not read as settings: whatever a second
+    reader let through that the first refuses (a key written twice, a list of terms) would be an exclusion nobody
+    checked. A link, a file in a merge conflict and one git does not track are not staged files."""
+    if "exclude" not in loaded.data.get("project", {}):
+        return False  # the harness's own layer: no commit of this project shows it
+    rel = ".harness/content.json"
+    code, out = git(root, "ls-files", "-s", "-z", "--", rel)
+    # the path too: asked for a name that is a folder in the index, git lists what the folder holds
+    entry = re.fullmatch(rb"100(?:644|755) ([0-9a-f]+) 0\t" + re.escape(rel.encode()) + rb"\0", out) if code == 0 else None
+    if entry is None:
+        return False
+    code, staged = git(root, "cat-file", "blob", entry.group(1).decode())
+    disk = on_disk(root, rel, rel)
+    return code == 0 and disk is not None and disk.replace(b"\r\n", b"\n") == staged.replace(b"\r\n", b"\n")
+
+
+def tell_apart(hits: List[Hit]) -> None:
+    """Numbers the places that are printed alike once their terms are covered, in both forms of output."""
+    places: Dict[str, List[str]] = {}
+    for h in hits:
+        held = places.setdefault(h.where, [])
+        if h.place not in held:
+            held.append(h.place)
+    used, names = set(places), {}
+    for where, held in places.items():
+        for i, place in enumerate(held if len(held) > 1 else []):
+            name = f"{where} (place {i + 1} of {len(held)})"
+            while name in used:  # a file may be called just that
+                name += "*"
+            used.add(name)
+            names[(where, place)] = name
+    for h in hits:
+        h.where = names.get((h.where, h.place), h.where)
+
+
 def check_tree(root: str, paths: List[str], terms: List[Term], exclude: List[str]) -> Tuple[List[Hit], int, int]:
     """Hits in the files under root, how many files were read, and how many were excluded."""
     cwd_paths = []
@@ -373,12 +503,12 @@ def check_tree(root: str, paths: List[str], terms: List[Term], exclude: List[str
             seen[rel] = any(fnmatch.fnmatchcase(rel, pat) for pat in exclude)
             if not seen[rel]:
                 for _, number in scan(rel.encode("utf-8", "surrogateescape"), terms):
-                    hits.append(Hit("private-term-path", masked(rel, terms), number))
+                    hits.append(Hit("private-term-path", masked(rel, terms), number, place=rel))
         return not seen[rel]
 
-    def lines(data: bytes, where: str) -> None:
+    def lines(data: bytes, where: str, rel: str) -> None:
         for line, number in scan(data, terms):
-            hits.append(Hit("private-term", where, number, line))
+            hits.append(Hit("private-term", where, number, line, rel))
 
     entries = staged_files(root, cwd_paths, terms)
     if entries is None:
@@ -388,7 +518,7 @@ def check_tree(root: str, paths: List[str], terms: List[Term], exclude: List[str
                 data = on_disk(root, rel, shown)
                 if data is None:
                     raise ContentError(f"cannot read {shown}: it is no longer there")
-                lines(data, shown)
+                lines(data, shown, rel)
     else:
         holders: Dict[str, List[str]] = {}
         for rel, mode, sha in entries:
@@ -403,17 +533,17 @@ def check_tree(root: str, paths: List[str], terms: List[Term], exclude: List[str
                 shown = masked(rel, terms)
                 disk = on_disk(root, rel, shown)
                 if disk == data or (disk is not None and disk.replace(b"\r\n", b"\n") == data):
-                    lines(disk, shown)  # the same but for line ends (git on Windows): one report, not two
+                    lines(disk, shown, rel)  # the same but for line ends (git on Windows): one report, not two
                 elif disk is None:
-                    lines(data, f"{shown} (staged, not on disk)")
+                    lines(data, f"{shown} (staged, not on disk)", rel)
                 else:
-                    lines(disk, shown)
-                    lines(data, f"{shown} (staged)")
+                    lines(disk, shown, rel)
+                    lines(data, f"{shown} (staged)", rel)
     read = sum(1 for excluded in seen.values() if not excluded)
     skipped = len(seen) - read
     if not read:
         raise ContentError(f"no file was read ({skipped} excluded), so nothing was judged [nothing-read]")
-    once = {(h.where, h.line or 0, h.term, h.id): h for h in hits}  # a merge under way lists one path three times
+    once = {(h.where, h.place, h.line or 0, h.term, h.id): h for h in hits}  # a merge under way lists one path three times
     return [once[k] for k in sorted(once)], read, skipped
 
 
@@ -428,7 +558,7 @@ def objects(root: str, shas: List[str]) -> Iterator[Tuple[str, bytes, bytes]]:
         names.seek(0)
         try:
             p = subprocess.Popen(["git", "-C", root, "cat-file", "--batch"], stdin=names, stdout=subprocess.PIPE,
-                                 stderr=subprocess.DEVNULL, env=git_env())
+                                 stderr=subprocess.DEVNULL, env=git_env(root))
         except OSError:
             raise ContentError("git could not be started")
         assert p.stdout is not None
@@ -453,46 +583,119 @@ def objects(root: str, shas: List[str]) -> Iterator[Tuple[str, bytes, bytes]]:
                 raise ContentError("git cat-file failed after the last object, so what it gave is not trusted")
 
 
+TREE_LINE = re.compile(rb"tree ([0-9a-fA-F]{40})\Z")  # git reads an object's name in either case
+PARENT_LINE = re.compile(rb"parent [0-9a-fA-F]{40}\Z")
+# The encodings read: UTF-8, and those of one byte a letter, and the same letters in Python as in git. In others the
+# two can differ (0x5C in Shift_JIS is a yen sign to one and a backslash to the other), so a term could be missed.
+READ_ENCODINGS = re.compile(r"(utf-8|ascii|iso8859-[0-9]+|cp125[0-8]|koi8-[rtu])\Z")
+
+
 def commit_parts(data: bytes) -> Iterator[Tuple[str, bytes]]:
-    """A commit object as (part, bytes): its tree's name, author, committer, any other header line, then the message."""
+    """A commit object as (part, bytes): its tree's name, author, committer, any other header line, then the message.
+
+    A commit starts with its tree and then its parents. A `parent` line anywhere else is a `header`, and is
+    read: git follows no object from it. A commit whose tree cannot be told is an ERROR: its paths would be missed."""
     head, _, message = data.partition(b"\n\n")
-    for line in head.split(b"\n"):
+    lines = head.split(b"\n")
+    tree = TREE_LINE.match(lines[0])
+    if tree is None:
+        raise ContentError("a commit does not start with the name of its tree, so its paths are not known")
+    yield "tree", tree.group(1).lower()
+    at = 1
+    while at < len(lines) and PARENT_LINE.match(lines[at]):  # holds only an object name
+        at += 1
+    for line in lines[at:]:
         key = line.split(b" ", 1)[0].decode("ascii", "replace")
-        if key == "tree":
-            yield "tree", line[5:]
-        elif key != "parent":  # that one holds only an object name
-            yield (key if key in ("author", "committer") else "header"), line
+        yield (key if key in ("author", "committer") else "header"), line
     yield "message", message
 
 
+def other_encodings(data: bytes, what: str, terms: List["Term"]) -> List[str]:
+    """The encodings that a commit or tag names for its text in an `encoding` header.
+
+    A term is listed as UTF-8, so a letter the other encoding writes with other bytes would not be found
+    in the bytes as stored. One that is not among those read here is an ERROR, never a guess."""
+    found: List[str] = []
+    for line in data.partition(b"\n\n")[0].split(b"\n"):
+        if line.startswith(b"encoding "):
+            name = line[9:].decode("utf-8", "surrogateescape")
+            try:
+                known = codecs.lookup(name).name
+            except (LookupError, ValueError, TypeError):
+                known = ""
+            if not READ_ENCODINGS.match(known):
+                raise ContentError(f"{what} names an encoding for its text that is not read here "
+                                   f"({masked(name, terms)}), so a term in it could be missed [encoding]")
+            found.append(known)
+    return found
+
+
+def found_in(text: bytes, what: str, terms: List["Term"], encodings: List[str]) -> List[int]:
+    """The number of each term in text: in its bytes as stored, and in what each encoding named makes of them."""
+    numbers = {n for _, n in scan(text, terms)}
+    for name in encodings:
+        try:
+            numbers |= {n for _, n in scan(text.decode(name).encode("utf-8"), terms)}
+        except UnicodeDecodeError:
+            raise ContentError(f"{what} holds bytes that are no letter in the encoding it names for its text, "
+                               "so a term in it could be missed [encoding]")
+    return sorted(numbers)
+
+
 def tree_entries(data: bytes) -> Iterator[Tuple[bytes, str, bool]]:
-    """(name, object name, whether it is a folder) for each entry of a tree object: `<mode> <name>\\0<object name, raw>`."""
+    """(name, object name, whether it is a folder) for each entry of a tree object: `<mode> <name>\\0<object name, raw>`.
+    The mode is read as git reads it, as a number whose last bits say the kind: `040000` names a folder as `40000` does."""
     width = 20  # a SHA-1 object name; check_history refuses a repository with another object format
     at = 0
     try:
         while at < len(data):
             end = data.index(b"\0", at)
             space = data.index(b" ", at, end)
-            child = data[end + 1:end + 1 + width]
-            if len(child) != width:
+            mode, child = data[at:space], data[end + 1:end + 1 + width]
+            if len(child) != width or not mode or mode.strip(b"01234567"):
                 raise ValueError
-            yield data[space + 1:end], child.hex(), data[at:space] == b"40000"
+            yield data[space + 1:end], child.hex(), int(mode, 8) & 0o170000 == stat.S_IFDIR
             at = end + 1 + width
     except ValueError:
         raise ContentError("a folder's list of names, as git stores it, could not be read")
 
 
-def history_paths(roots: List[str], trees: Dict[str, List[Tuple[bytes, str, bool]]]) -> Iterator[Tuple[bytes, bytes, str]]:
-    """(the path of the folder above with its `/`, the full path, the tree that names it) for every path
-    any commit read held: a folder's path ends in `/`. Each folder is walked once per place it stood."""
-    seen: Set[Tuple[str, bytes]] = set()
+Trees = Dict[str, List[Tuple[bytes, str, bool]]]
+
+
+def read_folders(root: str, trees: Trees, start: List[str]) -> None:
+    """Read into `trees` every folder at or under the ones named that is not there yet.
+
+    A range lists only the folders it adds: one kept as it was from before the range is not among its
+    objects, and still gives the range's commits their paths. A folder that is not here is an ERROR."""
+    done: Set[str] = set()
+    pending = list(dict.fromkeys(start))
+    while pending:
+        absent = sorted(sha for sha in pending if sha not in trees)
+        for sha, kind, data in objects(root, absent) if absent else ():
+            if kind != b"tree":
+                raise ContentError("git names as a folder an object that is not one")
+            trees[sha] = list(tree_entries(data))
+        done.update(pending)
+        pending = list(dict.fromkeys(child for sha in pending for _, child, folder in trees[sha]
+                                     if folder and child not in done))
+
+
+def history_paths(roots: List[str], trees: Trees,
+                  seen: Optional[Set[Tuple[str, bytes]]] = None) -> Iterator[Tuple[bytes, bytes, str]]:
+    """(the path of the folder above with its `/`, the full path, the tree that names it)
+    for every path under the folders given: a folder's path ends in `/`. Each folder is walked once per place
+    it stood, and not again where `seen` says an earlier walk stood there."""
+    seen = set() if seen is None else seen
     stack = [(sha, b"") for sha in reversed(roots)]
     while stack:
         sha, above = stack.pop()
         if (sha, above) in seen:
             continue
         seen.add((sha, above))
-        for name, child, folder in trees.get(sha, ()):  # a folder the range does not hold is not walked
+        if sha not in trees:
+            raise ContentError("a folder a commit names was not read, so its paths are not known")
+        for name, child, folder in trees[sha]:
             full = above + name + (b"/" if folder else b"")
             yield above, full, sha
             if folder:
@@ -537,19 +740,21 @@ def check_history(root: str, rev_range: Optional[str], terms: List[Term]) -> Tup
         raise ContentError("git for-each-ref failed; the names of the branches and tags cannot be listed")
     for name in out.split(b"\n"):
         for number in sorted({n for _, n in scan(name, terms)}):
-            hits.append(Hit("private-term-history", f"ref {masked(name.decode('utf-8', 'surrogateescape'), terms)}", number))
+            hits.append(Hit("private-term-history", f"ref {masked(name.decode('utf-8', 'surrogateescape'), terms)}", number,
+                            place=name.decode("utf-8", "surrogateescape")))
     commits = 0
     roots: List[str] = []
-    trees: Dict[str, List[Tuple[bytes, str, bool]]] = {}
+    trees: Trees = {}
     for sha, kind, data in objects(root, list(paths)):
         short = sha[:10]
         if kind == b"commit":
             commits += 1
+            also = other_encodings(data, f"commit {short}", terms)
             for part, text in commit_parts(data):
                 if part == "tree":
-                    roots.append(text.decode("ascii", "replace").strip())
+                    roots.append(text.decode("ascii"))
                     continue
-                for number in sorted({n for _, n in scan(text, terms)}):
+                for number in found_in(text, f"commit {short}", terms, also):
                     hits.append(Hit("private-term-history", f"commit {short} {part}", number))
         elif kind == b"blob":
             where = f"history {masked(paths[sha], terms)} (blob {short})"
@@ -558,19 +763,30 @@ def check_history(root: str, rev_range: Optional[str], terms: List[Term]) -> Tup
         elif kind == b"tree":
             trees[sha] = list(tree_entries(data))
         elif kind == b"tag":
-            for number in sorted({n for _, n in scan(data, terms)}):
+            for number in found_in(data, f"tag {short}", terms, other_encodings(data, f"tag {short}", terms)):
                 hits.append(Hit("private-term-history", f"tag {short}", number))
     if not commits:
         raise ContentError("the range holds no commit, so no history was read (a range written backwards, an empty "
                            "one, or a set of refs with nothing in it) [nothing-read]")
+    listed = sorted(trees)  # the folders the range itself holds
+    read_folders(root, trees, roots + listed)  # and those its commits kept from before it
+    seen: Set[Tuple[str, bytes]] = set()
+
+    def names(tops: List[str], note: str) -> None:
+        for above, full, tree in history_paths(tops, trees, seen):
+            found = [t.number for t in terms if t.pattern.search(full) and not t.pattern.search(above)]
+            if found:
+                shown = masked(full.rstrip(b"/").decode("utf-8", "surrogateescape"), terms)
+                for number in found:
+                    hits.append(Hit("private-term-history", f"history path {shown} (tree {tree[:10]}{note})", number,
+                                    place=full.decode("utf-8", "surrogateescape")))
     # Every full path a commit held, so a term of several folders is found in a path that was later removed.
     # A term already in the folder above was reported there, once, and is not repeated for all it holds.
-    for above, full, tree in history_paths(roots, trees):
-        found = [t.number for t in terms if t.pattern.search(full) and not t.pattern.search(above)]
-        if found:
-            shown = masked(full.rstrip(b"/").decode("utf-8", "surrogateescape"), terms)
-            for number in found:
-                hits.append(Hit("private-term-history", f"history path {shown} (tree {tree[:10]})", number))
+    names(roots, "")
+    # A folder that no commit read holds, only a tag: its names are read too.
+    walked = {sha for sha, _ in seen}
+    inside = {child for entries in trees.values() for _, child, folder in entries if folder}
+    names([sha for sha in listed if sha not in walked and sha not in inside], ", held by a tag")
     return hits, commits
 
 
@@ -632,8 +848,17 @@ def main(argv: List[str]) -> int:
     if not terms:
         return done(r.ERROR, "no terms in effect, so nothing can be judged: list them in the personal layer, "
                     f"{config.layer_label('content', 'personal')} [no-terms]", [], {})
+    exclude = list(loaded.effective.get("exclude") or [])
     try:
-        hits, read, skipped = check_tree(root, args.paths, terms, list(loaded.effective.get("exclude") or []))
+        if index_elsewhere(root):
+            raise ContentError("GIT_INDEX_FILE names an index outside this repository's git folder, so it cannot be told whether "
+                               "the next commit is made of that one or of the usual one. Take the setting out "
+                               "(`env -u GIT_INDEX_FILE ...`), or keep that index in the git folder [index-elsewhere]")
+        if exclude and checkout_root(root) is not None and not exclude_is_staged(root, loaded):
+            raise ContentError(f"{len(exclude)} pattern(s) in `exclude` are not in a project content.json that is staged as it is "
+                               "on disk, so the next commit could hold files that were skipped here and not the reason. Stage it "
+                               "(`git add .harness/content.json`), or take the patterns out [exclude-not-staged]")
+        hits, read, skipped = check_tree(root, args.paths, terms, exclude)
         commits = 0
         if args.history:
             more, commits = check_history(root, args.rev_range, terms)
@@ -644,6 +869,8 @@ def main(argv: List[str]) -> int:
         return done(r.ERROR, str(exc), [], {})
     scope = f"{read} file(s)" + (f", {skipped} excluded" if skipped else "") + \
         (f", {commits} commit(s)" if args.history else "")
+    places = len({(h.where, h.place) for h in hits})
+    tell_apart(hits)
     extra = {"files": read, "excluded": skipped, "commits": commits if args.history else None,
              "terms": len(terms), "hits": [h.obj() for h in hits]}
     if not hits:
@@ -651,7 +878,6 @@ def main(argv: List[str]) -> int:
     tally: Dict[str, int] = {}
     for h in hits:
         tally[h.id] = tally.get(h.id, 0) + 1
-    places = len({h.where for h in hits})
     found = len({h.term for h in hits})
     return done(r.FAIL, f"{len(hits)} hit(s) of {found} term(s) in {places} place(s), in {scope}: "
                 + ", ".join(f"{k} x{v}" for k, v in sorted(tally.items())), [h.text() for h in hits], extra)

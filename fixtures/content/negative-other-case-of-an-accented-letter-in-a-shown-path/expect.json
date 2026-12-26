@@ -1,0 +1,8 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "private-term x2",
+ "output_contains": [
+  "error x<term 1>.md:1: term 2 [private-term]",
+  "error z<term 1>.md:1: term 2 [private-term]"
+ ]
+}

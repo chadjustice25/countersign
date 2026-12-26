@@ -1,0 +1,9 @@
+{
+ "argv": [
+  "sync"
+ ],
+ "sync_first": true,
+ "modes": {
+  ".claude/agents": "300"
+ }
+}

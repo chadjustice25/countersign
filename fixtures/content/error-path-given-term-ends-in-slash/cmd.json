@@ -1,0 +1,10 @@
+{
+ "argv": [
+  "check",
+  "zebrafish"
+ ],
+ "git": true,
+ "never_printed": [
+  "zebrafish"
+ ]
+}

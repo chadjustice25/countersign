@@ -1,0 +1,21 @@
+{
+ "argv": [
+  "check",
+  "--history"
+ ],
+ "git": true,
+ "steps": [
+  {
+   "craft_tree": {
+    "entries": [
+     [
+      "4440000",
+      "plan",
+      "HEAD:ok"
+     ]
+    ],
+    "ref": "refs/heads/crafted"
+   }
+  }
+ ]
+}

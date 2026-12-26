@@ -1,0 +1,10 @@
+{
+ "verdict": "ERROR",
+ "reason_contains": "ERROR registry: cannot read .claude/agents/harness-sonnet-medium.md",
+ "output_contains": [
+  "nothing was written or removed"
+ ],
+ "files": {
+  ".claude/agents/harness-sonnet-medium.md": "a person's own file"
+ }
+}

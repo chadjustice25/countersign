@@ -1,0 +1,62 @@
+{
+ "argv": [
+  "attempt",
+  "--gate-json",
+  "@@CASE@@/gate.json",
+  "--attempt",
+  "1",
+  "--engine",
+  "claude-code-agent",
+  "--outcome",
+  "retry",
+  "--usage-source",
+  "completion_report",
+  "--total-tokens",
+  "41000",
+  "--tool-uses",
+  "37",
+  "--model-reported",
+  "made-up-model",
+  "--cost-basis",
+  "metered",
+  "--spend-usd",
+  "0.5"
+ ],
+ "personal": {
+  "registry.json": {
+   "providers": {
+    "google": {
+     "pace": {
+      "windows": {
+       "session": {
+        "stop_pct": 85
+       }
+      }
+     },
+     "at_limit": {
+      "spill_to": "openrouter"
+     }
+    },
+    "anthropic": {
+     "pace": {
+      "windows": {
+       "weekly": {
+        "reset": {
+         "weekday": "friday",
+         "time": "11:00",
+         "zone": "America/Los_Angeles"
+        }
+       }
+      }
+     }
+    },
+    "openrouter": {
+     "enabled": true,
+     "balance": {
+      "reserve_usd": 2
+     }
+    }
+   }
+  }
+ }
+}

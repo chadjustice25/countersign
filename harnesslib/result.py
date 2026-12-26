@@ -1,4 +1,4 @@
-"""The gate result contract (docs/harness/CONTRACTS.md §2.2, §2.3): exit codes and the result line.
+"""The gate result contract (docs/CONTRACTS.md §2.2, §2.3): exit codes and the result line.
 
 Exit codes: 0 PASS, 1 FAIL, 3 ERROR; any other code is FAIL, recorded with the code (D15),
 unless the spec's gate.exit_map translates it (D43, applied in gate.py).

@@ -1,0 +1,15 @@
+{
+ "argv": [
+  "check",
+  "--history"
+ ],
+ "git": true,
+ "env": {
+  "GIT_SHALLOW_FILE": "<tmp>/absent"
+ },
+ "steps": [
+  {
+   "shallow": true
+  }
+ ]
+}
