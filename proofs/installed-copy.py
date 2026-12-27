@@ -129,9 +129,10 @@ def bad_builds(tmp: str, builder: str, tree: str, unpacked: str, archive_name: s
     with open(os.path.join(clone, "fixtures", "module", ".DS_Store"), "wb") as fh:
         fh.write(b"x")
     refused_build(builder, clone, os.path.join(tmp, "out-untracked"), "not in git", "a file git ignores among the controls")
-    # git's own test setting for a clone that belongs to somebody else, as one mounted into a container does
+    # git's own test setting for a clone that belongs to somebody else, as one mounted into a container does. The
+    # machine's settings are left out: a CI runner's may trust every folder, and git would then not refuse.
     refused_build(builder, clone, os.path.join(tmp, "out-owner"), "git cannot say", "a clone git will not read",
-                  GIT_TEST_ASSUME_DIFFERENT_OWNER="1")
+                  GIT_TEST_ASSUME_DIFFERENT_OWNER="1", GIT_CONFIG_SYSTEM=os.devnull, GIT_CONFIG_GLOBAL=os.devnull)
     os.unlink(os.path.join(clone, "fixtures", "module", ".DS_Store"))
     shutil.rmtree(os.path.join(clone, "fixtures", "scoreboard"))
     refused_build(builder, clone, os.path.join(tmp, "out-gone"), "are missing from fixtures/", "a group of controls deleted")
