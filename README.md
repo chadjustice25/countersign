@@ -25,7 +25,7 @@ The full list, with options, is in [docs/COMMANDS.md](docs/COMMANDS.md). What a 
 ## Try it
 
 ```sh
-git clone REPOSITORY-URL countersign
+git clone https://github.com/chadjustice25/countersign.git
 cd countersign
 bin/harness --help          # lists the commands
 bin/harness selftest        # 652 cases, a few minutes
@@ -63,3 +63,7 @@ Known gaps: the launcher described above; the design document and the decision l
 Each part of the tool was reviewed by a model from a different vendor than the one that wrote it, and each reviewer's findings were checked against the code before anything was changed. The content gate has a mutation proof: 82 deliberate breakages, each of which turns the expected controls red. The gaps closed in it on 2026-12-23 and 2026-12-26 have a proof of their own here: `proofs/content-gate-gaps-mutations.py`, 38 breakages. The scoreboard, the log and the registry have one for the faults found on those days: `proofs/scoreboard-log-registry-mutations.py`, 29 breakages. The controls archive has one too: `proofs/controls-archive-mutations.py`, 55 breakages.
 
 Most of those records are still in the lab repository, so they are the author's report and cannot be checked from here yet. The first one that can is in [docs/reviews](docs/reviews): the outside review of this repository's packaging and of this README, word for word, with what was done about each finding.
+
+## License
+
+MIT; see [LICENSE](LICENSE).
