@@ -158,7 +158,8 @@ LAUNCHER = """#!/usr/bin/env python3
 # Written by `harness selftest` in an installed copy, which has no bin/harness. Runs that same copy.
 import sys
 
-sys.path.insert(0, {import_dir!r})
+if {import_dir!r} not in sys.path:  # last, as an installed package is: what lies beside it must not hide the standard library
+    sys.path.append({import_dir!r})
 
 from harnesslib.cli import main  # noqa: E402
 
@@ -725,7 +726,9 @@ def lookup(data: object, path: List[str]) -> object:
 
 
 def run_module(case_dir: str, tmp: str) -> Run:
-    env = dict(os.environ, PYTHONPATH=HARNESS_DIR, HARNESS_CONFIG_HOME=personal_home(tmp))
+    env = dict(os.environ, HARNESS_CONFIG_HOME=personal_home(tmp))
+    if CONTROLS_FROM == "the checkout":  # an installed copy is found as it is, after the standard library
+        env["PYTHONPATH"] = HARNESS_DIR
     p = subprocess.run([sys.executable, os.path.join(case_dir, "probe.py")], cwd=tmp, env=env,
                        stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     lines = [s for s in (p.stdout + p.stderr).decode("utf-8", "replace").splitlines() if s.strip()]
@@ -1253,22 +1256,27 @@ def run_case(gate: str, case: str, case_dir: str, timings: List[int]) -> Tuple[b
 
 def main(argv: List[str]) -> int:
     """Every control runs with an empty personal layer unless the case brings its own."""
-    saved = {k: os.environ.get(k) for k in ("HARNESS_CONFIG_HOME", "HARNESS_POLICY_DIR", "GIT_CEILING_DIRECTORIES") + GIT_DROPPED}
+    saved = {k: os.environ.get(k) for k in ("HARNESS_CONFIG_HOME", "HARNESS_POLICY_DIR", "GIT_CEILING_DIRECTORIES", "TMPDIR") + GIT_DROPPED}
+    saved_tempdir = tempfile.tempdir
     if threading.current_thread() is threading.main_thread():  # `timeout` and a cancelled CI run send it: the folders go then too
         signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
-    empty_home = tempfile.mkdtemp(prefix="harness-selftest-home-")
+    # Every temporary folder of the run, those of its child processes too, lies in this one: a child that is
+    # killed when the run is stopped cannot remove its own.
+    scratch = tempfile.mkdtemp(prefix="harness-selftest-")
     # A control's repository is the one in its own folder. In a hook git names the caller's instead, and a
     # temporary folder kept inside somebody's repository would be taken for a part of that.
-    for k in GIT_DROPPED:
-        os.environ.pop(k, None)
-    where = os.path.dirname(empty_home)
-    os.environ["GIT_CEILING_DIRECTORIES"] = os.pathsep.join(dict.fromkeys([where, os.path.realpath(where)]))
-    os.environ["HARNESS_CONFIG_HOME"] = empty_home
-    os.environ.pop("HARNESS_POLICY_DIR", None)
     try:
+        for k in GIT_DROPPED:
+            os.environ.pop(k, None)
+        os.environ["TMPDIR"] = tempfile.tempdir = scratch
+        os.environ["GIT_CEILING_DIRECTORIES"] = os.pathsep.join(dict.fromkeys([scratch, os.path.realpath(scratch)]))
+        os.environ["HARNESS_CONFIG_HOME"] = os.path.join(scratch, "home")
+        os.mkdir(os.environ["HARNESS_CONFIG_HOME"])
+        os.environ.pop("HARNESS_POLICY_DIR", None)
         return run_all(argv)
     finally:
-        shutil.rmtree(empty_home, ignore_errors=True)
+        tempfile.tempdir = saved_tempdir
+        shutil.rmtree(scratch, ignore_errors=True)
         for k, val in saved.items():
             if val is None:
                 os.environ.pop(k, None)
@@ -1349,7 +1357,7 @@ def run_controls(argv: List[str]) -> int:
         blocked = loopback_blocked()
         if blocked:  # the selftest cannot judge, so ERROR (D15), not a traceback halfway through
             print(f"ERROR selftest: cannot open a local port on 127.0.0.1 ({blocked}), which the log "
-                  "controls' loopback server needs; in Claude Code's sandbox set "
+                  f"controls (from {CONTROLS_FROM}) need; in Claude Code's sandbox set "
                   "sandbox.network.allowLocalBinding: true, or run the selftest outside it"[:300], file=sys.stderr)
             return r.ERROR
     failures: List[str] = []

@@ -14,16 +14,21 @@ tree, a source distribution, and a wheel from that source distribution. The chec
   here, and says its controls came from the package's archive. It runs inside another git
   repository, with the temporary folder in there too and GIT_DIR set as a hook sets it, writes
   nothing to its error stream, and leaves the installed files and that repository as they were
-  and the temporary folder empty, also when it is stopped halfway;
+  and the temporary folder empty, also when it is stopped halfway, at the start or while a control
+  of its own has the controls unpacked a second time;
 - an editable install builds from either kind of source and packs nothing;
-- a build stops with one plain line when git does not track a file in fixtures/, when fixtures/
-  cannot be packed, and when the archive that came with the sources is damaged or missing, though
+- a build stops with one plain line when git does not track a file in fixtures/, when one it tracks
+  is gone, when git will not say, when a leftover lies in there and there is no git to ask, when
+  fixtures/ cannot be packed, and when the archive that came with the sources is damaged or missing, though
   an earlier build left one.
+
+It does not start on a checkout whose own build would stop for what git says of fixtures/.
 
 Needs the network once, to fetch setuptools into the build environment; the install itself is
 offline. Run from the repository's root: python3 proofs/installed-copy.py
 """
 import fnmatch
+import glob
 import hashlib
 import os
 import re
@@ -93,10 +98,10 @@ def tree_of(folder: str) -> dict:
     return found
 
 
-def refused_build(builder: str, source: str, out: str, why: str, label: str) -> None:
+def refused_build(builder: str, source: str, out: str, why: str, label: str, **env: str) -> None:
     """The build must stop with its own ERROR line, saying why, and no traceback."""
     os.makedirs(out)
-    p = run([builder, "-c", HOOK, "build_wheel", out], source)
+    p = run([builder, "-c", HOOK, "build_wheel", out], source, **env)
     said = p.stderr.decode("utf-8", "replace")
     line = next((x for x in said.splitlines() if x.startswith("ERROR build:")), "no ERROR line")
     step(p.returncode != 0 and why in line and "Traceback" not in said and not os.listdir(out),
@@ -124,6 +129,17 @@ def bad_builds(tmp: str, builder: str, tree: str, unpacked: str, archive_name: s
     with open(os.path.join(clone, "fixtures", "module", ".DS_Store"), "wb") as fh:
         fh.write(b"x")
     refused_build(builder, clone, os.path.join(tmp, "out-untracked"), "not in git", "a file git ignores among the controls")
+    # git's own test setting for a clone that belongs to somebody else, as one mounted into a container does
+    refused_build(builder, clone, os.path.join(tmp, "out-owner"), "git cannot say", "a clone git will not read",
+                  GIT_TEST_ASSUME_DIFFERENT_OWNER="1")
+    os.unlink(os.path.join(clone, "fixtures", "module", ".DS_Store"))
+    shutil.rmtree(os.path.join(clone, "fixtures", "scoreboard"))
+    refused_build(builder, clone, os.path.join(tmp, "out-gone"), "are missing from fixtures/", "a group of controls deleted")
+
+    download = copy(tree, "download")
+    with open(os.path.join(download, "fixtures", "module", "positive", ".DS_Store"), "wb") as fh:
+        fh.write(b"x")
+    refused_build(builder, download, os.path.join(tmp, "out-leftover"), "leftover", "a leftover, and no git to ask")
 
     odd = copy(tree, "odd")
     os.symlink("/etc/hosts", os.path.join(odd, "fixtures", "module", "hosts"))
@@ -145,17 +161,19 @@ def bad_builds(tmp: str, builder: str, tree: str, unpacked: str, archive_name: s
     refused_build(builder, stale, os.path.join(tmp, "out-stale"), "no fixtures/ folder", "an archive only an earlier build left")
 
 
-def stopped_halfway(argv: list, cwd: str, temp: str, **env: str) -> None:
-    """SIGTERM once the controls are unpacked: the exit code of a stopped run, and nothing left behind."""
+def stopped_halfway(argv: list, cwd: str, temp: str, copies: int, **env: str) -> None:
+    """SIGTERM once the controls are unpacked so many times over: the exit code of a stopped run, and nothing left behind."""
     p = subprocess.Popen(argv, cwd=cwd, env=clean_env(**env), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     until = time.monotonic() + 60
-    while time.monotonic() < until and p.poll() is None and not any(
-            os.path.isfile(os.path.join(temp, n, "bin", "harness")) for n in os.listdir(temp)):
+    unpacked = os.path.join(temp, "**", "harness-selftest-controls-*", "fixtures")
+    while time.monotonic() < until and p.poll() is None and len(glob.glob(unpacked, recursive=True)) < copies:
         time.sleep(0.05)
-    time.sleep(1)
+    time.sleep(1 if copies == 1 else 0.1)
+    reached = p.poll() is None
     p.send_signal(signal.SIGTERM)
     code = p.wait(60)
-    step(code == 143 and not os.listdir(temp), f"stopped halfway: exit {code}, {len(os.listdir(temp))} temporary folder(s) left")
+    step(reached and code == 143 and not os.listdir(temp),
+         f"stopped with the controls unpacked {copies} time(s): exit {code}, {len(os.listdir(temp))} temporary folder(s) left")
 
 
 def controls_run(argv: list, cwd: str, **env: str) -> tuple:
@@ -171,6 +189,12 @@ def main() -> int:
     sys.path.insert(0, REPO)
     from harnesslib import controls
 
+    if os.path.lexists(os.path.join(REPO, ".git")):
+        for which, what in (("--others", "a file git does not track in"), ("--deleted", "a file missing from")):
+            names = must(["git", "ls-files", which, "--", "fixtures"], REPO).splitlines()
+            if names:
+                print(f"ERROR installed-copy: there is {what} fixtures/, so a build from here would stop: {names[0][:160]}")
+                return 3
     with tempfile.TemporaryDirectory() as tmp:
         source = os.path.join(tmp, "source")
         shutil.copytree(REPO, source, symlinks=True, ignore=left_out)
@@ -231,7 +255,8 @@ def main() -> int:
              f"installed, inside another repository: exit {code}: {said[:160]}" + (f"; error stream: {errors[:160]}" if errors else ""))
         step(tree_of(installed) == before and tree_of(project) == project_before and not os.listdir(temp),
              f"the run left the installed files and the repository as they were, and {len(os.listdir(temp))} temporary folder(s)")
-        stopped_halfway(command, project, temp, **inside_it)
+        stopped_halfway(command, project, temp, 1, **inside_it)
+        stopped_halfway(command + ["module"], project, temp, 2, **inside_it)
         told = said
         code, here, said, _ = controls_run([sys.executable, os.path.join(REPO, "bin", "harness"), "selftest"], REPO)
         step(code == 0 and said.startswith("PASS selftest:") and said.endswith("controls from the checkout"),

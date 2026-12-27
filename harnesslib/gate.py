@@ -371,6 +371,9 @@ def run(spec_path: str, worktree: Optional[str] = None, export_dir: Optional[str
         timed_out = any(reader.is_alive() for reader in readers.values())
     except subprocess.TimeoutExpired:
         timed_out = True
+    except BaseException:  # Ctrl-C, or main()'s SIGTERM: the gate has a session of its own, and nobody would time it out
+        kill_group(proc)
+        raise
     cut = [n for n in (reader.note(stream) for stream, reader in readers.items()) if n]
     if timed_out:
         exited = proc.poll()
@@ -400,6 +403,8 @@ def main(argv: List[str]) -> int:
     ap.add_argument("--json", action="store_true", help="print the run as one JSON object")
     ap.add_argument("--max-lines", type=int, default=r.MAX_DETAIL, help="detail lines to print (default 40)")
     args = ap.parse_args(argv)
+    if threading.current_thread() is threading.main_thread():  # so that run() ends the gate before this ends
+        signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     outcome = run(args.spec, args.worktree, args.export_dir)
     if args.json:
         print(json.dumps(outcome.record()))

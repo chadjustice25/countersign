@@ -1,6 +1,6 @@
 # Known limits
 
-Faults an outside review found on 2026-12-26 that are not fixed in `v0.1.0`. Each was reproduced, and each needs an unusual setup to be met. Limits that belong to a rule are stated with that rule in [CONTRACTS.md](CONTRACTS.md).
+Faults two outside reviews found on 2026-12-26 that are not fixed in `v0.1.0`. Each was reproduced, and each needs an unusual setup to be met. Limits that belong to a rule are stated with that rule in [CONTRACTS.md](CONTRACTS.md).
 
 ## Content gate
 
@@ -15,3 +15,9 @@ Faults an outside review found on 2026-12-26 that are not fixed in `v0.1.0`. Eac
 - **Two reset times logged in the same second** for one window, in two sessions of one person: an override can run to the other of the two.
 - **A decision record with a `provider` beside its `cost`, and none in it.** The outer one is not a checked field, and the scoreboard uses it. `cost.provider` is the field to write.
 - **Absurd amounts.** A cost too large for a floating-point number ends the scoreboard in a traceback; two that add up past the limit print `Infinity`, which is not valid JSON.
+
+## Installing, and the selftest
+
+- **Sources without `.git` that lack controls.** A build from a clone stops when a control git tracks is gone. A build from a source download cannot know: it packs what is there, and `harness selftest` in that copy passes on fewer cases. Its result line gives the number.
+- **An editable install of a damaged tree.** With an empty `fixtures/` or no `bin/harness` the install succeeds. `harness selftest` is then an ERROR, not a PASS.
+- **`pip install --target` into a folder that also holds a package named `fixtures`** and a `bin/harness` can be taken for a checkout, and the selftest then looks for its controls in that package and ends in an ERROR.
