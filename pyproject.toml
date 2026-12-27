@@ -17,9 +17,11 @@ harness = "harnesslib.cli:entry"
 packages = ["harnesslib"]
 include-package-data = false
 
-# Named one by one: a stray file beside them must not ship.
+# Named one by one: a stray file beside them must not ship. controls.zip is made by the build
+# (setup.py) from fixtures/, so that an installed copy can run `harness selftest`.
 [tool.setuptools.package-data]
 harnesslib = [
+    "controls.zip",
     "policy/content.json",
     "policy/gate.json",
     "policy/lint.json",

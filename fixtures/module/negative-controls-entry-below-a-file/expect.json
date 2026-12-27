@@ -1,0 +1,1 @@
+{"verdict": "FAIL", "reason_contains": "FAIL module: 'plain.txt/inside.txt' is below 'plain.txt', which is a file or a link"}

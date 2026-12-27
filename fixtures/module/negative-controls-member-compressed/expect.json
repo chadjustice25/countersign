@@ -1,0 +1,1 @@
+{"verdict": "FAIL", "reason_contains": "FAIL module: a member is compressed or encrypted; the build stores each one as it is"}

@@ -1,0 +1,4 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "PASS module: a gate ends with the run that is stopped, by Ctrl-C and by SIGTERM"
+}

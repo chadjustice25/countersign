@@ -127,11 +127,13 @@ each negative control asserts its specific reason, not merely that something fai
 """
 from __future__ import annotations
 
+import contextlib
 import http.server
 import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -140,15 +142,29 @@ import time
 from datetime import datetime
 from typing import Dict, Iterator, List, Optional, Set, Tuple
 
+from harnesslib import controls
 from harnesslib import gate as g
 from harnesslib import hook as h
 from harnesslib import result as r
 from harnesslib import validate as v
+from harnesslib.content import GIT_DROPPED
 
 PACKAGE_DIR = os.path.dirname(os.path.abspath(__file__))  # holds policy/ and rules/
-HARNESS_DIR = os.path.dirname(PACKAGE_DIR)  # the checkout: bin/ and fixtures/ are here, and only in a checkout
-FIXTURES_DIR = os.path.join(HARNESS_DIR, "fixtures")
-HARNESS_BIN = os.path.join(HARNESS_DIR, "bin", "harness")
+HARNESS_DIR = os.path.dirname(PACKAGE_DIR)  # what a child process needs on its path to import this copy
+FIXTURES_DIR = os.path.join(HARNESS_DIR, "fixtures")  # a checkout's controls and launcher; an installed copy
+HARNESS_BIN = os.path.join(HARNESS_DIR, "bin", "harness")  # has neither as files: controls_here() sets both
+CONTROLS_FROM = "the checkout"
+LAUNCHER = """#!/usr/bin/env python3
+# Written by `harness selftest` in an installed copy, which has no bin/harness. Runs that same copy.
+import sys
+
+if {import_dir!r} not in sys.path:  # last, as an installed package is: what lies beside it must not hide the standard library
+    sys.path.append({import_dir!r})
+
+from harnesslib.cli import main  # noqa: E402
+
+sys.exit(main(sys.argv[1:]))
+"""
 CHECKED_MODES = ("report", "enforce")
 DEFAULT_SPEC = """# 000-fixture
 
@@ -710,7 +726,9 @@ def lookup(data: object, path: List[str]) -> object:
 
 
 def run_module(case_dir: str, tmp: str) -> Run:
-    env = dict(os.environ, PYTHONPATH=HARNESS_DIR, HARNESS_CONFIG_HOME=personal_home(tmp))
+    env = dict(os.environ, HARNESS_CONFIG_HOME=personal_home(tmp))
+    if CONTROLS_FROM == "the checkout":  # an installed copy is found as it is, after the standard library
+        env["PYTHONPATH"] = HARNESS_DIR
     p = subprocess.run([sys.executable, os.path.join(case_dir, "probe.py")], cwd=tmp, env=env,
                        stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     lines = [s for s in (p.stdout + p.stderr).decode("utf-8", "replace").splitlines() if s.strip()]
@@ -1238,14 +1256,27 @@ def run_case(gate: str, case: str, case_dir: str, timings: List[int]) -> Tuple[b
 
 def main(argv: List[str]) -> int:
     """Every control runs with an empty personal layer unless the case brings its own."""
-    saved = {k: os.environ.get(k) for k in ("HARNESS_CONFIG_HOME", "HARNESS_POLICY_DIR")}
-    empty_home = tempfile.mkdtemp(prefix="harness-selftest-home-")
-    os.environ["HARNESS_CONFIG_HOME"] = empty_home
-    os.environ.pop("HARNESS_POLICY_DIR", None)
+    saved = {k: os.environ.get(k) for k in ("HARNESS_CONFIG_HOME", "HARNESS_POLICY_DIR", "GIT_CEILING_DIRECTORIES", "TMPDIR") + GIT_DROPPED}
+    saved_tempdir = tempfile.tempdir
+    if threading.current_thread() is threading.main_thread():  # `timeout` and a cancelled CI run send it: the folders go then too
+        signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+    # Every temporary folder of the run, those of its child processes too, lies in this one: a child that is
+    # killed when the run is stopped cannot remove its own.
+    scratch = tempfile.mkdtemp(prefix="harness-selftest-")
+    # A control's repository is the one in its own folder. In a hook git names the caller's instead, and a
+    # temporary folder kept inside somebody's repository would be taken for a part of that.
     try:
+        for k in GIT_DROPPED:
+            os.environ.pop(k, None)
+        os.environ["TMPDIR"] = tempfile.tempdir = scratch
+        os.environ["GIT_CEILING_DIRECTORIES"] = os.pathsep.join(dict.fromkeys([scratch, os.path.realpath(scratch)]))
+        os.environ["HARNESS_CONFIG_HOME"] = os.path.join(scratch, "home")
+        os.mkdir(os.environ["HARNESS_CONFIG_HOME"])
+        os.environ.pop("HARNESS_POLICY_DIR", None)
         return run_all(argv)
     finally:
-        shutil.rmtree(empty_home, ignore_errors=True)
+        tempfile.tempdir = saved_tempdir
+        shutil.rmtree(scratch, ignore_errors=True)
         for k, val in saved.items():
             if val is None:
                 os.environ.pop(k, None)
@@ -1265,27 +1296,68 @@ def loopback_blocked() -> Optional[str]:
     return None
 
 
+@contextlib.contextmanager
+def controls_here() -> Iterator[Optional[str]]:
+    """Point FIXTURES_DIR and HARNESS_BIN at this copy's controls and launcher; yields why it cannot, or None.
+
+    A checkout has both as files. An installed copy has the controls as an archive inside the package
+    (controls.py): they are unpacked, every byte checked, into a private temporary folder with a launcher
+    for this copy beside them, and the folder is removed afterwards.
+    """
+    global FIXTURES_DIR, HARNESS_BIN, CONTROLS_FROM
+    if os.path.isdir(FIXTURES_DIR) and os.path.isfile(HARNESS_BIN):
+        yield None  # a checkout, or already unpacked by a caller further out
+        return
+    archive = os.path.join(PACKAGE_DIR, controls.ARCHIVE_NAME)
+    if not os.path.isfile(archive):
+        yield (f"this copy has no controls: no fixtures/ folder beside harnesslib/ and no {controls.ARCHIVE_NAME} "
+               "inside it; install it from the repository, or run `bin/harness selftest` in a clone")
+        return
+    saved = FIXTURES_DIR, HARNESS_BIN, CONTROLS_FROM
+    tmp = tempfile.mkdtemp(prefix="harness-selftest-controls-")
+    try:
+        try:
+            controls.unpack(archive, os.path.join(tmp, "fixtures"))
+        except controls.Refused as exc:
+            yield f"the controls archive in this copy is refused: {exc}"
+            return
+        os.makedirs(os.path.join(tmp, "bin"))
+        with open(os.path.join(tmp, "bin", "harness"), "w", encoding="utf-8") as fh:
+            fh.write(LAUNCHER.format(import_dir=HARNESS_DIR))
+        FIXTURES_DIR, HARNESS_BIN = os.path.join(tmp, "fixtures"), os.path.join(tmp, "bin", "harness")
+        CONTROLS_FROM = "the package's archive"
+        yield None
+    finally:
+        FIXTURES_DIR, HARNESS_BIN, CONTROLS_FROM = saved
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def run_all(argv: List[str]) -> int:
+    with controls_here() as problem:
+        if problem:
+            print(f"ERROR selftest: {problem}"[:300], file=sys.stderr)
+            return r.ERROR
+        return run_controls(argv)
+
+
+def run_controls(argv: List[str]) -> int:
     only = argv[0] if argv else None
-    if not os.path.isdir(FIXTURES_DIR) or not os.path.isfile(HARNESS_BIN):
-        # an installed copy carries the tool, not its controls: they are run from a checkout
-        print("ERROR selftest: the controls are not part of an installed copy; clone the repository and "
-              "run `bin/harness selftest` there", file=sys.stderr)
-        return r.ERROR
     groups = sorted(g for g in os.listdir(FIXTURES_DIR) if not g.startswith(".") and os.path.isdir(os.path.join(FIXTURES_DIR, g)))
     if only is not None and only not in groups:  # a group that is gone must not pass on no controls
-        print(f"ERROR selftest: no group named '{only[:40]}'; known: {', '.join(groups)}"[:300], file=sys.stderr)
+        print(f"ERROR selftest: no group named '{only[:40]}' in {CONTROLS_FROM}; known: {', '.join(groups)}"[:300], file=sys.stderr)
         return r.ERROR
     n_git = int(os.environ.get("GIT_CONFIG_COUNT") or 0) if (os.environ.get("GIT_CONFIG_COUNT") or "0").isdigit() else 0
-    for key in ("commit.gpgsign", "tag.gpgsign"):  # fixture repositories are made with the person's git; their signing must not reach them
-        os.environ[f"GIT_CONFIG_KEY_{n_git}"], os.environ[f"GIT_CONFIG_VALUE_{n_git}"] = key, "false"
+    # Fixture repositories are made with the person's git. Their signing must not reach them, nor git's own
+    # upkeep, which runs on after a commit and can change a repository while a control watches it.
+    for key, value in (("commit.gpgsign", "false"), ("tag.gpgsign", "false"), ("maintenance.auto", "false"), ("gc.auto", "0")):
+        os.environ[f"GIT_CONFIG_KEY_{n_git}"], os.environ[f"GIT_CONFIG_VALUE_{n_git}"] = key, value
         n_git += 1
     os.environ["GIT_CONFIG_COUNT"] = str(n_git)
     if only in (None, "log"):
         blocked = loopback_blocked()
         if blocked:  # the selftest cannot judge, so ERROR (D15), not a traceback halfway through
             print(f"ERROR selftest: cannot open a local port on 127.0.0.1 ({blocked}), which the log "
-                  "controls' loopback server needs; in Claude Code's sandbox set "
+                  f"controls (from {CONTROLS_FROM}) need; in Claude Code's sandbox set "
                   "sandbox.network.allowLocalBinding: true, or run the selftest outside it"[:300], file=sys.stderr)
             return r.ERROR
     failures: List[str] = []
@@ -1307,12 +1379,12 @@ def run_all(argv: List[str]) -> int:
             if not ok:
                 failures.append(f"{gate}/{case}")
     if not n and not failures:
-        print("ERROR selftest: no control was run, so nothing was judged", file=sys.stderr)
+        print(f"ERROR selftest: no control was run from {CONTROLS_FROM}, so nothing was judged", file=sys.stderr)
         return r.ERROR
     if failures:
-        print(f"FAIL selftest: {len(failures)} of {n} control(s) wrong: {', '.join(failures)}"[:300], file=sys.stderr)
+        print(f"FAIL selftest: {len(failures)} of {n} control(s) wrong, controls from {CONTROLS_FROM}: {', '.join(failures)}"[:300], file=sys.stderr)
         return r.FAIL
     slowest = f", slowest hook process {max(timings)} ms" if timings else ""
     print(f"PASS selftest: {n} control(s), each with its verdict and exact reason; "
-          f"hook adapter agreed with the CLI on {compared}{slowest}")
+          f"hook adapter agreed with the CLI on {compared}{slowest}; controls from {CONTROLS_FROM}")
     return r.PASS
