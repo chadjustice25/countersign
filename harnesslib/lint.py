@@ -54,6 +54,7 @@ SEVERITIES = ("off", "warning", "error")
 FAMILIES = ("code", "research", "analysis", "planning", "spec", "review")
 STATUSES = ("open", "in progress", "in review", "merged", "closed")
 OPEN_STATUSES = ("open", "in progress", "in review")
+FINISHED_STATUSES = ("merged", "closed")
 AGENTS = ("claude-code", "codex", "antigravity-cli", "gemini-cli", "script", "human")
 TIERS = ("P0", "P1", "P2", "P3")
 MAX_ATTEMPTS = 8
@@ -352,6 +353,8 @@ class Linter:
         if not isinstance(val, list) or not all(isinstance(p, str) and p for p in val):
             self.add("bad-read-first", w, "read_first must be a list of paths")
             return
+        if h.get("status") in FINISHED_STATUSES:
+            return  # read already; the work may have removed or moved it since (D134)
         for p in val:
             full = p if os.path.isabs(p) else os.path.join(self.root, *p.split("/"))
             if not os.path.exists(full):

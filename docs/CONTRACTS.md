@@ -45,7 +45,7 @@ The first block that opens with three backticks followed at once by `harness-spe
 | `branch` | Optional. Text, not empty |
 | `owns` | Non-empty. Exact paths, or directory prefixes ending in `/`. Relative to the repository, with `/`; no leading `/` or `./`, no `..`, no backslash. Every entry also appears in the "You may change" section. **Entries are compared as text**: `a/./b` and `a/b` are one file and are not seen to be one, so write the plain form |
 | `forbids` | Paths the task must not touch; no overlap with `owns` |
-| `read_first` | Every entry exists at lint time (the "run the command" lesson) |
+| `read_first` | Every entry exists at lint time (the "run the command" lesson), unless `status` is `merged` or `closed`: the work is done, and may itself have removed the file (D134) |
 | `gate.argv` | First element is a repo-relative path, resolved against the checkout that holds the spec (never the task's worktree), or an absolute path (D53). After resolving it exists, is executable and lies outside the task's worktree; `timeout_s` > 0 and below the task's own timeout |
 | `gate.env` | Optional (F01, RV). Names of environment variables the gate needs from its caller beyond the gate config's `env.pass` allowlist, for example `["FLEET_BASE", "FLEET_HELDOUT_DIR"]`. Each must be a variable name; `HARNESS_*` cannot be named (the runner sets them). A name the caller has not set is simply absent |
 | `gate.exit_map` | Optional (D43). Object of the wrapped tool's exit codes (as strings) to `FAIL` or `ERROR`, for example `{"2": "ERROR", "3": "ERROR", "4": "ERROR", "5": "FAIL"}` for pytest. `0` cannot be mapped and nothing maps to `PASS`; a bad map is ERROR before the gate runs |

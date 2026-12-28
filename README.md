@@ -18,7 +18,7 @@ Python 3.11 or later. The tool imports nothing outside the standard library. Bui
 | Registry | `harness registry` | Which providers, models and plans this machine's settings name, and which lanes those settings allow. It reads settings; it does not test a sign-in. |
 | Settings | `harness config` | The tool's five settings files each come from three layers (the tool, the project, the person). `harness config show` prints the values in effect, each with the layer it came from (private terms are counted, not shown). |
 | Content gate | `harness content check` | Looks for a person's private terms in the files a repository tracks and, when asked (`--history`), in everything git holds. The terms live only on their machine and are never printed. It finds only the terms it is given, skips what the project excludes, folds case for ASCII letters only, and has to be run before publishing to be of use. |
-| Selftest | `harness selftest` | 652 cases. Each has a verdict it must reach (pass on good input, fail on bad input, or "error" when it cannot judge) and, for all but twelve, text the reason must contain. |
+| Selftest | `harness selftest` | 654 cases. Each has a verdict it must reach (pass on good input, fail on bad input, or "error" when it cannot judge) and, for all but twelve, text the reason must contain. |
 
 The full list, with options, is in [docs/COMMANDS.md](docs/COMMANDS.md). What a work order, a gate, a log record and a settings layer must look like is in [docs/CONTRACTS.md](docs/CONTRACTS.md). How the parts are used together, one task from start to merge, is in [docs/GUIDE.md](docs/GUIDE.md). Faults that are known and not fixed, each of which needs an unusual setup, are in [docs/KNOWN_LIMITS.md](docs/KNOWN_LIMITS.md).
 
@@ -28,14 +28,14 @@ The full list, with options, is in [docs/COMMANDS.md](docs/COMMANDS.md). What a 
 git clone https://github.com/chadjustice25/countersign.git
 cd countersign
 bin/harness --help          # lists the commands
-bin/harness selftest        # 652 cases, a few minutes
+bin/harness selftest        # 654 cases, a few minutes
 ```
 
 To use it from another project, install it and run `harness` there:
 
 ```sh
 uv tool install .           # from the clone; or: python -m pip install .
-harness selftest            # the same 652 cases, run from the installed copy
+harness selftest            # the same 654 cases, run from the installed copy
 harness config show         # in your project: every setting and the layer it came from
 ```
 
@@ -47,10 +47,10 @@ Version 0.1.0. This is the core of a tool built and used inside a private lab re
 
 | Check | Result |
 |---|---|
-| `bin/harness selftest`, macOS, Python 3.13 | 652 pass |
-| `bin/harness selftest`, macOS, Python 3.11 | 652 pass |
+| `bin/harness selftest`, macOS, Python 3.13 | 654 pass |
+| `bin/harness selftest`, macOS, Python 3.11 | 654 pass |
 | `bin/harness selftest`, Linux (GitHub's runners), Python 3.11 and 3.13 | all pass; run on every push |
-| `proofs/installed-copy.py`, macOS, Python 3.11 and 3.13 | a wheel, a source distribution and a wheel built from it carry the same controls archive; installed into a fresh environment, `harness selftest` runs the same 652 cases with the same verdicts as the checkout |
+| `proofs/installed-copy.py`, macOS, Python 3.11 and 3.13 | a wheel, a source distribution and a wheel built from it carry the same controls archive; installed into a fresh environment, `harness selftest` runs the same 654 cases with the same verdicts as the checkout |
 | The same check on Linux, Python 3.11 | part of every push's run |
 | `proofs/controls-archive-mutations.py`, macOS, and Linux with Python 3.11 | 55 breakages of the archive code, each caught by the expected cases; the Linux run is part of every push's |
 | Secret scan of the whole history with a pinned gitleaks (`scripts/ci/secret-scan.sh`) | no leaks; it has ten controls of its own; run on every push |
