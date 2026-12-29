@@ -60,7 +60,7 @@ jobs:
       # Wheel, source distribution and a wheel from it; installed; its selftest beside the checkout's.
       - name: An installed copy runs the same controls as the checkout
         run: python proofs/installed-copy.py
-      - name: 55 breakages of the controls archive are noticed
+      - name: Breakages of the controls archive are noticed
         run: python proofs/controls-archive-mutations.py
       - name: Install from the tree, as a person would
         run: python -m pip install .

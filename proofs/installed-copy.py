@@ -18,12 +18,15 @@ tree, a source distribution, and a wheel from that source distribution. The chec
   of its own has the controls unpacked a second time;
 - an editable install builds from either kind of source and packs nothing;
 - a build stops with one plain line when git does not track a file in fixtures/, when one it tracks
-  is gone or was left out by a sparse checkout, when git will not say or cannot be started in a
-  clone, when a leftover lies in there and the sources are no clone, when
+  is gone or was left out by a sparse checkout (one group, or all of fixtures/ beside an archive an
+  earlier build left), when git will not say or cannot be started in a clone, when a leftover lies
+  in there and the sources are no clone, when
   fixtures/ cannot be packed, and when the archive that came with the sources is damaged or missing, though
   an earlier build left one.
 
-It does not start on a checkout whose own build would stop for what git says of fixtures/.
+It does not start on a checkout whose own build would stop for what git says of fixtures/. Its own
+git commands run only in the copies it makes: git's variables that name a repository are dropped
+from the environment, and each command that changes a repository first asks git which one it is in.
 
 Needs the network once, to fetch setuptools into the build environment; the install itself is
 offline. Run from the repository's root: python3 proofs/installed-copy.py
@@ -65,8 +68,15 @@ def step(ok: bool, text: str) -> bool:
     return ok
 
 
+# Under a hook these name the caller's repository, and git obeys them wherever it is started.
+GIT_SAYS_WHERE = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY",
+                  "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GIT_PREFIX")
+
+
 def clean_env(**more: str) -> dict:
-    return dict({k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV")}, **more)
+    """The caller's environment without what would send Python or git elsewhere; `more` is set after that."""
+    dropped = ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV") + GIT_SAYS_WHERE
+    return dict({k: v for k, v in os.environ.items() if k not in dropped}, **more)
 
 
 def run(argv: list, cwd: str, **env: str) -> subprocess.CompletedProcess:
@@ -80,6 +90,16 @@ def must(argv: list, cwd: str) -> str:
               f"{(p.stderr.decode('utf-8', 'replace').strip().splitlines() or ['no output'])[-1][:200]}")
         sys.exit(3)
     return p.stdout.decode("utf-8", "replace")
+
+
+def git_in(folder: str, *argv: str) -> str:
+    """Run git in a repository this proof made, and only there: these commands stage, commit and thin a checkout."""
+    top = run(["git", "rev-parse", "--show-toplevel"], folder)
+    if top.returncode != 0 or os.path.realpath(top.stdout.decode("utf-8", "replace").strip()) != os.path.realpath(folder):
+        print(f"ERROR installed-copy: git would not work on the proof's own copy in {os.path.basename(folder)}/ but on "
+              "another repository; nothing was changed there")
+        sys.exit(3)
+    return must(["git", *argv], folder)
 
 
 def venv(path: str) -> str:
@@ -123,22 +143,31 @@ def bad_builds(tmp: str, builder: str, tree: str, unpacked: str, archive_name: s
             step(not any(n.endswith(archive_name) for n in zf.namelist()), f"an editable install from {label} builds, and packs no archive")
 
     clone = copy(tree, "clone")
-    for argv in (["init", "-q"], ["add", "-A", "-f"]):
-        must(["git"] + argv, clone)
+    must(["git", "init", "-q"], clone)
+    git_in(clone, "add", "-A", "-f")
     # A clone as git made it, built where there is no git to start: nothing says what belongs in fixtures/.
     no_git = os.path.join(tmp, "path-without-git")
     os.mkdir(no_git)
     refused_build(builder, clone, os.path.join(tmp, "out-no-git"), "git cannot be started", "a clone, and no git on the PATH", PATH=no_git)
     # A sparse checkout that leaves one group out. Its files were never written, and git does not call them deleted.
     sparse = shutil.copytree(clone, os.path.join(tmp, "sparse"), symlinks=True)
-    for argv in (["-c", "user.name=proof", "-c", "user.email=proof@example.invalid", "-c", "commit.gpgsign=false",
-                  "-c", "core.hooksPath=" + os.devnull, "commit", "-q", "-m", "the tree"],
-                 ["sparse-checkout", "set", "--no-cone", "/*", "!/fixtures/lint/"]):
-        must(["git"] + argv, sparse)
+    git_in(sparse, "-c", "user.name=proof", "-c", "user.email=proof@example.invalid", "-c", "commit.gpgsign=false",
+           "-c", "core.hooksPath=" + os.devnull, "commit", "-q", "-m", "the tree")
+    git_in(sparse, "sparse-checkout", "set", "--no-cone", "/*", "!/fixtures/lint/")
     deleted = must(["git", "ls-files", "--deleted", "--", "fixtures"], sparse).split()
     step(not os.path.exists(os.path.join(sparse, "fixtures", "lint")) and not deleted,
          f"a sparse checkout leaves fixtures/lint/ out, and git calls {len(deleted)} file(s) deleted")
     refused_build(builder, sparse, os.path.join(tmp, "out-sparse"), "are missing from fixtures/", "a sparse checkout without one group")
+    # The same with all of fixtures/ left out, and a whole archive lying where an earlier build leaves one. Git calls
+    # the checkout clean; the archive is not this checkout's, and must not be taken for its controls.
+    bare = shutil.copytree(sparse, os.path.join(tmp, "bare"), symlinks=True)
+    git_in(bare, "update-index", "-q", "--refresh")  # a copy's files have new dates, and git leaves in place what it has not looked at
+    git_in(bare, "sparse-checkout", "set", "--no-cone", "/*", "!/fixtures/")
+    shutil.copyfile(os.path.join(unpacked, "harnesslib", archive_name), os.path.join(bare, "harnesslib", archive_name))
+    dirty = must(["git", "status", "--porcelain"], bare).split()
+    step(not os.path.lexists(os.path.join(bare, "fixtures")) and not dirty,
+         f"a sparse checkout leaves all of fixtures/ out, an archive lies there, and git calls {len(dirty)} file(s) changed")
+    refused_build(builder, bare, os.path.join(tmp, "out-bare"), "fixtures/ is not there", "a sparse checkout without fixtures/, beside an old archive")
     with open(os.path.join(clone, ".gitignore"), "a", encoding="utf-8") as fh:
         fh.write("\n.DS_Store\n")
     with open(os.path.join(clone, "fixtures", "module", ".DS_Store"), "wb") as fh:
@@ -207,8 +236,12 @@ def main() -> int:
 
     if os.path.lexists(os.path.join(REPO, ".git")):
         tracked = [n[len("fixtures/"):] for n in must(["git", "ls-files", "-z", "--", "fixtures"], REPO).split("\0") if n]
-        for names, what in zip(controls.not_as_listed(os.path.join(REPO, "fixtures"), tracked),
-                               ("a file git does not track in", "a file git tracks missing from")):
+        try:
+            apart = controls.not_as_listed(os.path.join(REPO, "fixtures"), tracked)
+        except controls.Refused as exc:
+            print(f"ERROR installed-copy: fixtures/ cannot be packed, so a build from here would stop: {exc}")
+            return 3
+        for names, what in zip(apart, ("a file git does not track in", "a file git tracks missing from")):
             if names:
                 print(f"ERROR installed-copy: there is {what} fixtures/, so a build from here would stop: {names[0][:160]}")
                 return 3

@@ -163,11 +163,24 @@ MUTATIONS = {
         "if type(size) is not int or size < 0", "if not isinstance(size, int) or size < 0", {N + "size-true"}),
     # a folder held against the list of what belongs in it (the build: fixtures/ against what git tracks)
     "what the list does not name is not looked for": (
-        "return sorted(there - wanted), sorted(wanted - there)", "return [], sorted(wanted - there)",
-        {N + "listed-extra-file", N + "listed-extra-link"}),
+        "return sorted(there[k] for k in there.keys() - wanted.keys()), ", "return [], ",
+        {N + "listed-extra-file", N + "listed-extra-link", N + "listed-both-ways", N + "listed-when-packing"}),
     "what the folder lacks is not looked for": (
-        "return sorted(there - wanted), sorted(wanted - there)", "return sorted(there - wanted), []",
-        {N + "listed-missing-file", N + "listed-missing-folder"}),
+        ", sorted(wanted[k] for k in wanted.keys() - there.keys())", ", []",
+        {N + "listed-missing-file", N + "listed-missing-folder", N + "listed-both-ways"}),
+    "only the first path the list does not name is told": (
+        "return sorted(there[k] for k in there.keys() - wanted.keys()), ", "return sorted(there[k] for k in there.keys() - wanted.keys())[:1], ",
+        {N + "listed-both-ways"}),
+    "as many paths as the list has is taken for agreement": (
+        "    return sorted(there[k] for k in there.keys() - wanted.keys()), ",
+        "    if len(there) == len(wanted):\n        return [], []\n    return sorted(there[k] for k in there.keys() - wanted.keys()), ",
+        {N + "listed-both-ways"}),
+    "names are compared as they are spelt, not as composed": (
+        'there = {unicodedata.normalize("NFC", p): p for p in paths}', "there = {p: p for p in paths}",
+        {P + "listed-other-composition"}),
+    "what is packed is not held against the list": (
+        "    if listed is not None:\n        extra, gone = apart(", "    if False:\n        extra, gone = apart(",
+        {N + "listed-when-packing"}),
 }
 
 

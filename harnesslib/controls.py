@@ -34,7 +34,7 @@ import stat
 import tempfile
 import unicodedata
 import zipfile
-from typing import BinaryIO, Dict, Iterable, List, Set, Tuple, Union
+from typing import BinaryIO, Dict, Iterable, List, Optional, Set, Tuple, Union
 
 from harnesslib import strictjson
 
@@ -51,6 +51,15 @@ Entry = Dict[str, object]
 
 class Refused(Exception):
     """A folder that cannot be packed, or an archive that will not be unpacked."""
+
+
+class NotAsListed(Refused):
+    """A folder that does not hold exactly what the list given with it names."""
+
+    def __init__(self, extra: List[str], gone: List[str]):
+        super().__init__(f"{len(extra)} path(s) are not in the list ({', '.join(shown(p) for p in extra[:3])}) and "
+                         f"{len(gone)} listed path(s) are not there ({', '.join(shown(p) for p in gone[:3])})")
+        self.extra, self.gone = extra, gone
 
 
 def usable_path(path: object) -> bool:
@@ -166,6 +175,18 @@ def entries_of(root: str) -> List[Entry]:
     return scan(root)[0]
 
 
+def apart(paths: Iterable[str], listed: Iterable[str]) -> Tuple[List[str], List[str]]:
+    """The paths the list does not name, and the listed paths that are not among them, each sorted.
+
+    A name is compared in its composed form: git may list a letter as one character where the disk
+    gives it as a letter and a mark, and that is one file. Two names that differ only so cannot
+    both be packed (`one_spelling`), so nothing is hidden by it.
+    """
+    there = {unicodedata.normalize("NFC", p): p for p in paths}
+    wanted = {unicodedata.normalize("NFC", p): p for p in listed}
+    return sorted(there[k] for k in there.keys() - wanted.keys()), sorted(wanted[k] for k in wanted.keys() - there.keys())
+
+
 def not_as_listed(root: str, listed: Iterable[str]) -> Tuple[List[str], List[str]]:
     """The paths in the folder that the list does not name, and the listed paths the folder lacks.
 
@@ -173,13 +194,21 @@ def not_as_listed(root: str, listed: Iterable[str]) -> Tuple[List[str], List[str
     held against the whole list. Asking git only for what was deleted is not enough: a sparse
     checkout never wrote the files out, and git does not call them deleted.
     """
-    there, wanted = {str(e["path"]) for e in entries_of(root)}, set(listed)
-    return sorted(there - wanted), sorted(wanted - there)
+    return apart((str(e["path"]) for e in entries_of(root)), listed)
 
 
-def build(root: str, out: str) -> Dict[str, object]:
-    """Pack the folder into an archive at `out`, replacing what is there. Returns the manifest."""
+def build(root: str, out: str, listed: Optional[Iterable[str]] = None) -> Dict[str, object]:
+    """Pack the folder into an archive at `out`, replacing what is there. Returns the manifest.
+
+    With a list of what belongs in the folder, the entries that are packed are held against it, and
+    nothing is written if they differ (`NotAsListed`): a look at the folder beforehand says nothing
+    of a file that came or went since.
+    """
     entries, blobs, _ = scan(root)
+    if listed is not None:
+        extra, gone = apart((str(e["path"]) for e in entries), listed)
+        if extra or gone:
+            raise NotAsListed(extra, gone)
     manifest: Dict[str, object] = {"format": FORMAT, "entries": entries}
     checked_entries(manifest)  # never write an archive that unpacking would refuse
     members = [(MANIFEST, json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode("ascii"))]

@@ -1,0 +1,1 @@
+{"verdict": "FAIL", "reason_contains": "FAIL module: 1 path(s) are not in the list ('deep/stray.txt') and 0 listed path(s) are not there ()"}

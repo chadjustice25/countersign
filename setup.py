@@ -12,7 +12,7 @@ import os
 import shutil
 import subprocess
 import sys
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 from setuptools import setup
 from setuptools.command.build_py import build_py
@@ -62,25 +62,33 @@ def some(names: List[str]) -> str:
     return ", ".join(repr(n) for n in names[:3])
 
 
-def check_sources() -> bool:
-    """Whether the controls come from fixtures/ (True) or from the archive that came with the sources. Stops if neither will do."""
+def not_what_git_tracks(extra: List[str], gone: List[str]) -> None:
+    """Stops if fixtures/ holds a file git does not track, or lacks one it does."""
+    if extra:
+        stop(f"{len(extra)} file(s) in fixtures/ are not in git and would be packed as controls: "
+             f"{some(['fixtures/' + n for n in extra])}. Remove them, or `git add` them")
+    if gone:
+        stop(f"{len(gone)} control file(s) git tracks are missing from fixtures/: {some(['fixtures/' + n for n in gone])}. "
+             "Bring them back with `git restore fixtures` (in a sparse checkout, take fixtures/ in whole), or `git rm` them")
+
+
+def check_sources() -> Tuple[bool, Optional[List[str]]]:
+    """Whether the controls come from fixtures/ (True) or from the archive that came with the sources,
+    and what git tracks in fixtures/ (None when this is no clone). Stops if neither will do."""
+    listed = tracked()
     if os.path.isdir(FIXTURES):
-        listed = tracked()
         if listed is not None:
             try:
-                extra, gone = ([f"fixtures/{n}" for n in names] for names in controls.not_as_listed(FIXTURES, listed))
+                not_what_git_tracks(*controls.not_as_listed(FIXTURES, listed))
             except controls.Refused as exc:
                 stop(f"fixtures/ cannot be packed: {exc}")
-            if extra:
-                stop(f"{len(extra)} file(s) in fixtures/ are not in git and would be packed as controls: "
-                     f"{some(extra)}. Remove them, or `git add` them")
-            if gone:
-                stop(f"{len(gone)} control file(s) git tracks are missing from fixtures/: {some(gone)}. "
-                     "Bring them back with `git restore fixtures` (in a sparse checkout, take fixtures/ in whole), or `git rm` them")
         left = leftovers()
         if left:
             stop(f"{len(left)} leftover(s) in fixtures/ would be packed as controls: {some(left)}. Remove them")
-        return True
+        return True, listed
+    if listed:  # a clone whose controls were never written out; an archive an earlier build left is not theirs
+        stop(f"git tracks {len(listed)} control file(s) and fixtures/ is not there. Bring it back with "
+             "`git restore fixtures` (in a sparse checkout, take fixtures/ in whole)")
     if not os.path.isfile(CAME_WITH):
         stop("no fixtures/ folder to pack and no harnesslib/controls.zip that came with the sources; "
              "`harness selftest` would have no controls in the installed copy")
@@ -88,19 +96,22 @@ def check_sources() -> bool:
         controls.read(CAME_WITH)
     except controls.Refused as exc:
         stop(f"the harnesslib/controls.zip that came with the sources is refused: {exc}")
-    return False
+    return False, None
 
 
 def pack(package_dir: str) -> None:
     out = os.path.join(package_dir, controls.ARCHIVE_NAME)
     os.makedirs(package_dir, exist_ok=True)
-    if not check_sources():
+    from_folder, listed = check_sources()
+    if not from_folder:
         if os.path.lexists(out):  # one an earlier build left, or a hard link to the very file to copy
             os.unlink(out)
         shutil.copyfile(CAME_WITH, out)
         return
     try:
-        controls.build(FIXTURES, out)
+        controls.build(FIXTURES, out, listed)  # held against git's list once more: these are the entries that are packed
+    except controls.NotAsListed as exc:
+        not_what_git_tracks(exc.extra, exc.gone)
     except controls.Refused as exc:
         stop(f"fixtures/ cannot be packed: {exc}")
 

@@ -213,6 +213,26 @@ def held_against_a_list(tree: str) -> None:
         os.unlink(at("plain.txt"))
     elif CASE == "negative-controls-listed-missing-folder":
         shutil.rmtree(at("deep"))  # as a sparse checkout leaves a group out: git calls none of it deleted
+    elif CASE == "negative-controls-listed-both-ways":
+        # As many come as go, one of them by a change of letter case only: a count would not tell.
+        os.rename(at("plain.txt"), at("Plain.txt"))
+        os.unlink(at("empty"))
+        with open(at("deep/stray.txt"), "wb") as fh:
+            fh.write(b"stray\n")
+    elif CASE == "positive-controls-listed-other-composition":
+        # The disk gives the letter as e and a mark; the list, as git may, gives it as one character.
+        with open(at("cafe\u0301.txt"), "wb") as fh:
+            fh.write(b"one file\n")
+        names = sorted(names + ["caf\u00e9.txt"])
+    elif CASE == "negative-controls-listed-when-packing":
+        # What is packed is held against the list, not only what was looked at before.
+        with open(at("deep/stray.txt"), "wb") as fh:
+            fh.write(b"stray\n")
+        try:
+            controls.build(tree, os.path.join(os.path.dirname(tree), "listed.zip"), names)
+        except controls.Refused as exc:
+            done(r.FAIL, str(exc))
+        done(r.PASS, "the folder was packed")
     elif CASE != "positive-controls-listed-agrees":
         raise KeyError(CASE)
     extra, gone = controls.not_as_listed(tree, names)
