@@ -308,7 +308,7 @@ A gate cannot judge a look. When the result is a map, a screen, art, a render, a
 - **Every input saved as it is typed.** A mark must never depend on a Save button.
 - **A store the lead reads.** The marks come back as data and are copied into the project, so they outlive the page and nothing is retyped.
 - **A drawer for the person's own reference pictures.** They stay in the person's browser and are never published with the page, because they are often photographs of copyrighted work.
-- **An honest status line:** saved to the page's store, or saved in this browser only.
+- **An honest status line:** saved to the page's store, or saved in this browser only. A page that can fall back to the browser also needs a button that copies the marks out, so the person can hand them to the lead.
 - **The current state.** When a fix changes what a page shows, redraw it and say at the top which state it shows, or the person marks faults that are already cured.
 
 **Test before handing a page over:**
@@ -329,7 +329,12 @@ Then say what was tested and what has not been seen in the person's own browser.
 
 **When not to build one:** a yes-or-no question, a handful of items that fit in a chat table, or anything a check judges as well as the person can.
 
-**What the tool does not do here:** the log has no record for a person's marks or their verdict, there is no kit for building a page, and no gate waits for the verdict. Until that changes, copy the marks into the project as a file and name it in the task record's notes.
+**What the tool does not do here:** the log has no record for a person's marks or their verdict, there is no kit for building a page, and no gate waits for the verdict. Until that changes:
+
+- Copy the marks into the project as a file.
+- Marks from a choices or survey page exist before the work order does, so name their file in the notes of the task record when it is written.
+- A verdict comes after the gate, and the log only appends. Name its file in the notes of the review record.
+- Decide per project whether the marks file is committed. It holds the person's own words, and a committed file, like the committed log, can be read by everyone with the repository.
 
 ## Keeping this guide true
 

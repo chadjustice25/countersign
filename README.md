@@ -6,17 +6,17 @@ That line is the way of working this tool is built for. `countersign` is a small
 
 Today it has the parts: a check on the work order before a model starts, a gate that is run from outside the worker's folder, and a log of checked records for sessions, attempts and reviews. **It does not yet tie them together.** Nothing in the tool forces a review to exist, compares the reviewer's vendor with the writer's, or binds a gate result to a commit. A launcher that does those three in one command is designed and not built; until then the person or the coordinating session makes the calls in order.
 
-Python 3.11 or later. The tool imports nothing outside the standard library. Building the package needs setuptools; the selftest also needs git and bash.
+Python 3.11 or later. The tool imports nothing outside the standard library. Building the package needs setuptools; the selftest also needs git, bash, and leave to open a port on the machine's own loopback address (it makes no outside connection).
 
 ## What it does
 
 | Part | Command | What it is for |
 |---|---|---|
-| Work orders | `harness lint` | A task is a Markdown file with a small header: what it owns, what it must not touch, its gate. Lint checks the header's fields, compares some of them with the prose, and checks the required sections and that each done-when bullet starting with `- ` has something in backticks (a few phrases for a person's own check are let through). Two tasks that own the same files get a warning, or an error when you ask to run them at once (`--parallel`), unless the project's settings turn that check off. |
+| Work orders | `harness lint` | A task is a Markdown file with a small header: what it owns, what it must not touch, its gate. Lint checks the header's fields, compares some of them with the prose, and checks the required sections and that each done-when bullet starting with `- ` has something in backticks (a few phrases for a person's own check are let through). A file named under "Read first" must exist, unless the task is finished (`merged` or `closed`). Two open tasks that own the same files get a warning. When you ask to run tasks at once (`--parallel`) that is an error, and finished tasks count too, unless the project's settings lower that check. |
 | Gates | `harness gate` | Runs the task's gate against the worker's folder and gives one of three answers: PASS, FAIL, or ERROR ("could not judge"). It refuses a work order or a gate program that sits inside the worker's folder. It does not follow what the gate program then reads: a gate written as an interpreter plus a script the worker can edit is not caught, so keep the gate and what it loads out of the worker's reach. |
 | Evidence log | `harness log`, `harness scoreboard` | Appends one record at a time (session start and end, task, attempt, review, usage reading), each checked against the record rules. The rules check what a record says, not who wrote it or whether it is the only one. The scoreboard reads the records back: first-try pass rate, how often a gate could not judge, plan usage. |
 | Registry | `harness registry` | Which providers, models and plans this machine's settings name, and which lanes those settings allow. It reads settings; it does not test a sign-in. |
-| Settings | `harness config` | The tool's five settings files each come from three layers (the tool, the project, the person). `harness config show` prints the values in effect, each with the layer it came from (private terms are counted, not shown). |
+| Settings | `harness config` | The tool's five settings files each come from three layers (the tool, the project, the person). `harness config show` prints the values in effect, each with the layer it came from (private terms and the content gate's exclusions are counted, not shown). |
 | Content gate | `harness content check` | Looks for a person's private terms in the files a repository tracks and, when asked (`--history`), in everything git holds. The terms live only on their machine and are never printed. It finds only the terms it is given, skips what the project excludes, folds case for ASCII letters only, and has to be run before publishing to be of use. |
 | Selftest | `harness selftest` | 654 cases. Each has a verdict it must reach (pass on good input, fail on bad input, or "error" when it cannot judge) and, for all but twelve, text the reason must contain. |
 
@@ -36,14 +36,16 @@ To use it from another project, install it and run `harness` there:
 ```sh
 uv tool install .           # from the clone; or: python -m pip install .
 harness selftest            # the same 654 cases, run from the installed copy
-harness config show         # in your project: every setting and the layer it came from
+harness config show         # in your project: the settings in effect and the layer each came from
 ```
 
-An installed copy carries its controls as one archive, packed from `fixtures/` when the package is built. `harness selftest` there unpacks them into a private temporary folder, checking every byte, runs them, removes the folder, and says in its result line where its controls came from. A build from a clone stops if `fixtures/` holds a file git does not track, or lacks one it does; edits are packed as they are. In sources without `.git`, only a few usual leftovers (`.DS_Store`, `__pycache__` and the like) are noticed. Two ways of installing are not supported, because the tool refuses its own settings files when they are links: uv's `--link-mode symlink` and setuptools' `editable_mode=strict`.
+An installed copy carries its controls as one archive, packed from `fixtures/` when the package is built. `harness selftest` there unpacks them into a private temporary folder, checking every byte, runs them, removes the folder, and says in its result line where its controls came from. A build from a clone stops if `fixtures/` holds a file git does not track, or lacks one it does; edits are packed as they are. It can only stop when git can be run and the checkout is whole: with no `git` on the `PATH`, or in a sparse checkout, it packs what is there ([docs/KNOWN_LIMITS.md](docs/KNOWN_LIMITS.md)). In sources without `.git`, only a few usual leftovers (`.DS_Store`, `__pycache__` and the like) are noticed. Two ways of installing are not supported, because the tool refuses its own settings files when they are links: uv's `--link-mode symlink` and setuptools' `editable_mode=strict`.
 
 ## State
 
 Version 0.1.0. This is the core of a tool built and used inside a private lab repository, imported here as one commit.
+
+The numbers below are for `main` on 2026-12-28. The tag `v0.1.0` (2026-12-26) is older by one lint change and its two cases: it has 652 cases, and both build as version 0.1.0.
 
 | Check | Result |
 |---|---|
@@ -62,7 +64,9 @@ Known gaps: the launcher described above; the design document and the decision l
 
 Each part of the tool was reviewed by a model from a different vendor than the one that wrote it, and each reviewer's findings were checked against the code before anything was changed. The content gate has a mutation proof: 82 deliberate breakages, each of which turns the expected controls red. The gaps closed in it on 2026-12-23 and 2026-12-26 have a proof of their own here: `proofs/content-gate-gaps-mutations.py`, 38 breakages. The scoreboard, the log and the registry have one for the faults found on those days: `proofs/scoreboard-log-registry-mutations.py`, 29 breakages. The controls archive has one too: `proofs/controls-archive-mutations.py`, 55 breakages.
 
-**The last fixes have had no outside review.** The fixes made after the final review round of 2026-12-26, and the lint change of 2026-12-27, were checked by the selftest and its new cases, and read by no model from another vendor. The verification files of 2026-12-26 in [docs/reviews](docs/reviews) say so for each branch.
+**What no outside reviewer has read.** The fixes that followed the two review rounds of 2026-12-26 were not sent to a model from another vendor; the two verification files of that date in [docs/reviews](docs/reviews) say so, each for its own branch. Nor were the changes made in answer to the review of 2026-12-28, which are documents only.
+
+**The review before publication.** On 2026-12-28 an OpenAI model read the repository at `6756b73`, with the lint change of 2026-12-27 (`c16c2e1`), which had been merged unread. It made ten findings, among them a fault left in one of the 2026-12-26 fixes. None was fixed in code: the documents were corrected and the faults are listed in [docs/KNOWN_LIMITS.md](docs/KNOWN_LIMITS.md). [The report](docs/reviews/2026-12-28-before-public_gpt-6.3-astra.md), word for word, and [what was done about each finding](docs/reviews/2026-12-28-before-public_verification.md).
 
 Most of the earlier records are still in the lab repository, so they are the author's report and cannot be checked from here yet. The ones that can are in [docs/reviews](docs/reviews): the outside reviews of this repository's packaging, its README, its contract and guide, the content gate's gaps and the installed copy, word for word, with what was done about each finding.
 
