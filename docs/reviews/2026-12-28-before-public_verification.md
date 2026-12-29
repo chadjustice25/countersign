@@ -6,7 +6,7 @@ The review is `2026-12-28-before-public_gpt-6.3-astra.md`, word for word: GPT-6.
 - **What it was given:** a clone of the repository at `6756b73` in a folder outside it, the pull request's diff, and the diff of the lint change.
 - **What it left:** the clone was unchanged afterwards (`git status` clean, HEAD still `6756b73`). Its lint probe script is kept in `2026-12-28-before-public_probes/`.
 
-The rule was the one set for the rounds of 2026-12-26: a fault that everyday use can meet is fixed; one that needs an unusual setup is listed as a known limit. This time the session applied the rule and the author had not yet confirmed its sorting when this file was written. Every finding was checked against the files before anything was changed. **All ten hold.**
+The rule was the one set for the rounds of 2026-12-26: a fault that everyday use can meet is fixed; one that needs an unusual setup is listed as a known limit. The session applied the rule, and the author approved its sorting the same day, with the fixes to come first after publication. Every finding was checked against the files before anything was changed. **All ten hold.**
 
 ## What was done about each finding
 
@@ -25,7 +25,7 @@ The rule was the one set for the rounds of 2026-12-26: a fault that everyday use
 
 ## Listed, not fixed
 
-Findings 1, 3, 6 and 7 are faults in code. Each needs an unusual setup: a clone built where git cannot be started, a sparse checkout, a work order with two Status lines, a path that could not exist, a path hidden in a comment. They are in `docs/KNOWN_LIMITS.md`. A change to lint is made in the lab's copy of the tool first and reaches this repository in a later release.
+Findings 1, 3, 6 and 7 are faults in code. Each needs an unusual setup: a clone built where git cannot be started, a sparse checkout, a work order with two Status lines, a path that could not exist, a path hidden in a comment. They are in `docs/KNOWN_LIMITS.md`. The fixes are the next work on the tool, finding 1 first. A change to lint is made in the lab's copy of the tool first and reaches this repository in a later release.
 
 ## Checks after the changes
 
