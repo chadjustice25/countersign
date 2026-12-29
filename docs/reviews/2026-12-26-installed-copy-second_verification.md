@@ -1,6 +1,6 @@
 # The last review of the installed selftest: what held, and what was changed (2026-12-26)
 
-The review is `2026-12-26-installed-copy-second_gemini-4-carbon-high.md`, word for word: Gemini 4 Carbon at high effort, through agy, in plan mode, of the fixes at commit `57965b1`. The reviewer read and ran nothing. Its verdict was **merge after the listed fixes** (findings 1 to 5, P2; 6 and 7, P3). The reviewed files were the same before and after, by checksum.
+The review is `2026-12-26-installed-copy-second_gemini-4-carbon-high.md`, word for word: Gemini 4 Carbon at high effort, through agy, in plan mode, of the fixes at commit `57965b1`. The reviewer read the files and ran nothing (wording corrected 2026-12-28; it had said "read and ran nothing"). Its verdict was **merge after the listed fixes** (findings 1 to 5, P2; 6 and 7, P3). The reviewed files were the same before and after, by checksum.
 
 It came in two parts. The first run ended without a report: the reviewer asked for a command that a run without a person cannot approve. The same conversation was resumed and asked for the report alone.
 
