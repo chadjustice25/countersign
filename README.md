@@ -43,9 +43,9 @@ An installed copy carries its controls as one archive, packed from `fixtures/` w
 
 ## State
 
-Version 0.1.0. This is the core of a tool built and used inside a private lab repository, imported here as one commit.
+Version 0.1.1. This is the core of a tool built and used inside a private lab repository, imported here as one commit.
 
-The numbers below are for `main` on 2026-12-28. The tag `v0.1.0` (2026-12-26) is older by one lint change and its two cases: it has 652 cases, and both build as version 0.1.0.
+The numbers below are for version 0.1.1 (the tag `v0.1.1`), checked on 2026-12-29. The tag `v0.1.0` (2026-12-26) is older by one lint change and its two cases, and by the documents that followed the review of 2026-12-28: it has 652 cases.
 
 | Check | Result |
 |---|---|
