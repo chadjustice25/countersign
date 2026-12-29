@@ -34,7 +34,7 @@ import stat
 import tempfile
 import unicodedata
 import zipfile
-from typing import BinaryIO, Dict, List, Set, Tuple, Union
+from typing import BinaryIO, Dict, Iterable, List, Set, Tuple, Union
 
 from harnesslib import strictjson
 
@@ -164,6 +164,17 @@ def scan(root: str) -> Tuple[List[Entry], Dict[str, bytes], Set[str]]:
 
 def entries_of(root: str) -> List[Entry]:
     return scan(root)[0]
+
+
+def not_as_listed(root: str, listed: Iterable[str]) -> Tuple[List[str], List[str]]:
+    """The paths in the folder that the list does not name, and the listed paths the folder lacks.
+
+    The list says what belongs in the folder: for a clone, every file git tracks there. The folder is
+    held against the whole list. Asking git only for what was deleted is not enough: a sparse
+    checkout never wrote the files out, and git does not call them deleted.
+    """
+    there, wanted = {str(e["path"]) for e in entries_of(root)}, set(listed)
+    return sorted(there - wanted), sorted(wanted - there)
 
 
 def build(root: str, out: str) -> Dict[str, object]:

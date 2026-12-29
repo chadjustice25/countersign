@@ -18,7 +18,8 @@ tree, a source distribution, and a wheel from that source distribution. The chec
   of its own has the controls unpacked a second time;
 - an editable install builds from either kind of source and packs nothing;
 - a build stops with one plain line when git does not track a file in fixtures/, when one it tracks
-  is gone, when git will not say, when a leftover lies in there and there is no git to ask, when
+  is gone or was left out by a sparse checkout, when git will not say or cannot be started in a
+  clone, when a leftover lies in there and the sources are no clone, when
   fixtures/ cannot be packed, and when the archive that came with the sources is damaged or missing, though
   an earlier build left one.
 
@@ -124,6 +125,20 @@ def bad_builds(tmp: str, builder: str, tree: str, unpacked: str, archive_name: s
     clone = copy(tree, "clone")
     for argv in (["init", "-q"], ["add", "-A", "-f"]):
         must(["git"] + argv, clone)
+    # A clone as git made it, built where there is no git to start: nothing says what belongs in fixtures/.
+    no_git = os.path.join(tmp, "path-without-git")
+    os.mkdir(no_git)
+    refused_build(builder, clone, os.path.join(tmp, "out-no-git"), "git cannot be started", "a clone, and no git on the PATH", PATH=no_git)
+    # A sparse checkout that leaves one group out. Its files were never written, and git does not call them deleted.
+    sparse = shutil.copytree(clone, os.path.join(tmp, "sparse"), symlinks=True)
+    for argv in (["-c", "user.name=proof", "-c", "user.email=proof@example.invalid", "-c", "commit.gpgsign=false",
+                  "-c", "core.hooksPath=" + os.devnull, "commit", "-q", "-m", "the tree"],
+                 ["sparse-checkout", "set", "--no-cone", "/*", "!/fixtures/lint/"]):
+        must(["git"] + argv, sparse)
+    deleted = must(["git", "ls-files", "--deleted", "--", "fixtures"], sparse).split()
+    step(not os.path.exists(os.path.join(sparse, "fixtures", "lint")) and not deleted,
+         f"a sparse checkout leaves fixtures/lint/ out, and git calls {len(deleted)} file(s) deleted")
+    refused_build(builder, sparse, os.path.join(tmp, "out-sparse"), "are missing from fixtures/", "a sparse checkout without one group")
     with open(os.path.join(clone, ".gitignore"), "a", encoding="utf-8") as fh:
         fh.write("\n.DS_Store\n")
     with open(os.path.join(clone, "fixtures", "module", ".DS_Store"), "wb") as fh:
@@ -191,8 +206,9 @@ def main() -> int:
     from harnesslib import controls
 
     if os.path.lexists(os.path.join(REPO, ".git")):
-        for which, what in (("--others", "a file git does not track in"), ("--deleted", "a file missing from")):
-            names = must(["git", "ls-files", which, "--", "fixtures"], REPO).splitlines()
+        tracked = [n[len("fixtures/"):] for n in must(["git", "ls-files", "-z", "--", "fixtures"], REPO).split("\0") if n]
+        for names, what in zip(controls.not_as_listed(os.path.join(REPO, "fixtures"), tracked),
+                               ("a file git does not track in", "a file git tracks missing from")):
             if names:
                 print(f"ERROR installed-copy: there is {what} fixtures/, so a build from here would stop: {names[0][:160]}")
                 return 3

@@ -25,8 +25,6 @@ Faults that outside reviews found on 2026-12-26 and 2026-12-28 and that are not 
 
 ## Installing, and the selftest
 
-- **A clone built where git cannot be started.** With `.git` present and no `git` on the `PATH` (a slim container image, for one), the build cannot ask what git tracks. It packs `fixtures/` as it finds it: a stray file goes in as a control, and a missing one is not noticed. The selftest's result line gives the number of controls.
-- **A sparse checkout.** When a control group is left out of a sparse checkout, git does not report its files as deleted. The build succeeds, and `harness selftest` in that copy passes on fewer cases: 562 in the reviewer's trial, which lacked the 92 lint cases.
 - **Sources without `.git` that lack controls.** A build from a clone stops when a control git tracks is gone. A build from a source download cannot know: it packs what is there, and `harness selftest` in that copy passes on fewer cases. Its result line gives the number.
 - **An editable install of a damaged tree.** With an empty `fixtures/` or no `bin/harness` the install succeeds. `harness selftest` is then an ERROR, not a PASS.
 - **`pip install --target` into a folder that also holds a package named `fixtures`** and a `bin/harness` can be taken for a checkout, and the selftest then looks for its controls in that package and ends in an ERROR.

@@ -1,4 +1,5 @@
-"""The controls archive (harnesslib/controls.py): what it carries, what it refuses, what a comparison sees.
+"""The controls archive (harnesslib/controls.py): what it carries, what it refuses, what a comparison sees,
+and what a folder holds beside or short of a list.
 
 Every `*-controls-*` case of this group links to this one file; the folder's name picks the check.
 A negative case's control passes when the archive, the folder or the difference is refused or seen
@@ -8,6 +9,7 @@ the probe says PASS and the control is wrong.
 import hashlib
 import json
 import os
+import shutil
 import stat
 import sys
 import tempfile
@@ -198,6 +200,27 @@ def change_copy(copy: str) -> None:
         raise KeyError(CASE)
 
 
+def held_against_a_list(tree: str) -> None:
+    """A folder held against the list of what belongs in it, as the build holds fixtures/ against what git tracks."""
+    at = lambda rel: os.path.join(tree, *rel.split("/"))  # noqa: E731
+    names = sorted(list(FILES) + list(LINKS))
+    if CASE == "negative-controls-listed-extra-file":
+        with open(at("deep/stray.txt"), "wb") as fh:
+            fh.write(b"stray\n")
+    elif CASE == "negative-controls-listed-extra-link":
+        os.symlink("er", at("deep/stray"))  # a link to a folder: it is an entry like a file, and is not entered
+    elif CASE == "negative-controls-listed-missing-file":
+        os.unlink(at("plain.txt"))
+    elif CASE == "negative-controls-listed-missing-folder":
+        shutil.rmtree(at("deep"))  # as a sparse checkout leaves a group out: git calls none of it deleted
+    elif CASE != "positive-controls-listed-agrees":
+        raise KeyError(CASE)
+    extra, gone = controls.not_as_listed(tree, names)
+    if extra or gone:
+        done(r.FAIL, f"not in the list: {extra}; listed and not there: {gone}")
+    done(r.PASS, f"the folder holds the {len(names)} listed paths and nothing else")
+
+
 def of_this_copy(tmp: str) -> None:
     """The real controls: what the selftest reads here survives packing and unpacking, byte for byte."""
     from harnesslib import selftest
@@ -250,6 +273,8 @@ def main() -> None:
             through_a_link(tmp)
         tree = make_tree(os.path.join(tmp, "tree"))
         good, copy = os.path.join(tmp, "good.zip"), os.path.join(tmp, "copy")
+        if "-controls-listed-" in CASE:
+            held_against_a_list(tree)
         if CASE == "negative-controls-list-link-outside":
             # The folder's own listing refuses it, before anything is packed: a comparison lists a folder too.
             os.symlink("/etc/hosts", os.path.join(tree, "hosts"))
