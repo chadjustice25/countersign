@@ -2,11 +2,22 @@
 
 **One model writes. Another vendor's model countersigns. The record keeps both, on the plans you already pay for.**
 
-That line is the way of working this tool is built for. `countersign` is a small command-line tool, `harness`, that gives that way of working its parts. It does not run the models.
+`countersign` is a small command-line tool, `harness`, for running AI coding agents so that their work can be checked by someone who did not write it. It checks the work order before a model starts, runs the task's gate from outside the worker's folder, and keeps a log of checked records for sessions, attempts and reviews. It does not run the models. Python 3.11 or later, standard library only.
 
-Today it has the parts: a check on the work order before a model starts, a gate that is run from outside the worker's folder, and a log of checked records for sessions, attempts and reviews. **It does not yet tie them together.** Nothing in the tool forces a review to exist, compares the reviewer's vendor with the writer's, or binds a gate result to a commit. A launcher that does those three in one command is designed and not built; until then the person or the coordinating session makes the calls in order.
+## What backs it
 
-Python 3.11 or later. The tool imports nothing outside the standard library. Building the package needs setuptools; the selftest also needs git, bash, and leave to open a port on the machine's own loopback address (it makes no outside connection).
+| | |
+|---|---|
+| **665 selftest cases** | Each has the verdict it must reach and the reason it must give. They run on macOS and Linux, on Python 3.11 and 3.13, from a checkout and from an installed copy, with the same verdicts. |
+| **133 deliberate breakages** | Three mutation proofs put one fault at a time into the code. Each fault must turn the expected cases red, and does. |
+| **11 outside reviews, published word for word** | Each part was read by a model from a different vendor than the one that wrote it (OpenAI's GPT-6.3 Astra, Google's Gemini 4 Carbon). Every report is in [docs/reviews](docs/reviews), beside what was done about each finding. |
+| **What was not checked is said** | Known faults are listed in [docs/KNOWN_LIMITS.md](docs/KNOWN_LIMITS.md), and [How it was checked](#how-it-was-checked) names every change no outside reviewer has read. |
+
+The reviews found real faults, some of them in the fixes for earlier findings. One fault in how the package is built took four rounds on 2026-12-29; each round's report and answer is published.
+
+## What it does not do yet
+
+**It does not yet tie its parts together.** Nothing in the tool forces a review to exist, compares the reviewer's vendor with the writer's, or binds a gate result to a commit. A launcher that does those three in one command is designed and not built; until then the person or the coordinating session makes the calls in order.
 
 ## What it does
 
@@ -30,6 +41,8 @@ cd countersign
 bin/harness --help          # lists the commands
 bin/harness selftest        # 665 cases, a few minutes
 ```
+
+The tool imports nothing outside the standard library. Building the package needs setuptools; the selftest also needs git, bash, and leave to open a port on the machine's own loopback address (it makes no outside connection).
 
 To use it from another project, install it and run `harness` there:
 
