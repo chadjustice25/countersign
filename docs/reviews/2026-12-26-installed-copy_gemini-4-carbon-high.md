@@ -1,3 +1,5 @@
+> Note added 2026-12-28, not the reviewer's: the links in this report point at the copy the reviewer read on the author's machine, so they do not open. The path after `src/` in each link is the same file in this repository. Nothing else in the report is changed.
+
 # Review: an installed copy carries its own test cases
 
 ## Findings

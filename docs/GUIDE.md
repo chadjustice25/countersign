@@ -213,6 +213,7 @@ Most of a session is talking to the agent. These are the points where it stops a
 - **P0 review:** a person reviews every change at the highest tier, whatever any model says.
 - **Merges:** a person merges to `main`.
 - **Usage readings:** no model can see a plan's usage meter, so a person reads the percentage and gives it, in the form the provider shows.
+- **A look:** when the result is something only an eye can judge, a person marks it on a review page, and their verdict comes before the merge (§9).
 
 ## 6. Settings, plans and pacing
 
@@ -284,6 +285,51 @@ Each person also has an identity file, `~/.config/harness/identity.json`, naming
 The README's State section has the current numbers. Built: the validator and its rule sets, the gate runner, the hook, the evidence log and scoreboard, the registry, the settings layers, work-order lint, the content gate, and the selftest that holds each of them to its controls.
 
 Designed, *not built*: the launcher (one command that starts a lane, runs its gate, records the review and binds the result to a commit); `harness route` and `harness estimate`; the checkpoint check; the release step. Not supported yet: Windows.
+
+## 9. Work a person judges by eye
+
+Added 2026-12-28 from use in the lab, on a project that draws a map. This section names a practice. The tool has no command or record for it, and the lab's field report that the figures below come from is not published here.
+
+A gate cannot judge a look. When the result is a map, a screen, art, a render, a chart or a layout, or when a person has to mark many items, the lead agent puts the real output on a private interactive page instead of asking in chat. The person clicks and marks, each mark is saved as it is made, and the lead reads the marks back as data. A question in chat gets a sentence back; one such page got 156 roads and 22 regions marked before a work order existed, and the project's automatic check was then calibrated on those marks.
+
+**Three pages, by when they come:**
+
+| Page | When | What it shows | What comes back |
+|---|---|---|---|
+| Choices | Before any work order, while the shape of the work is unknown | Sketches or a working prototype of the options, drawn over the real output, with questions | Answers, pins on exact spots, and often a design in the person's own words that is none of the options |
+| Survey | Before the fix is planned | The real output, every item selectable | A mark per item, right or wrong and where; the marks calibrate the automatic check and set the work order's scope |
+| Verdict | After the gate passes, before the merge | Before and after | "Merge it" or "Fix first", per group and overall |
+
+**What every page must have:**
+
+- **The real output.** Draw what the product draws, from its own code or screenshots of it. A stand-in invites marks on faults the product does not have.
+- **A mark per item, in the person's terms.** List faults by where they sit. Always offer "this one is right", since right marks calibrate a check as much as wrong ones. Every mark takes a free note.
+- **A place to mark what is missing**, and a verdict per group so the person need not mark every item.
+- **Every input saved as it is typed.** A mark must never depend on a Save button.
+- **A store the lead reads.** The marks come back as data and are copied into the project, so they outlive the page and nothing is retyped.
+- **A drawer for the person's own reference pictures.** They stay in the person's browser and are never published with the page, because they are often photographs of copyrighted work.
+- **An honest status line:** saved to the page's store, or saved in this browser only.
+- **The current state.** When a fix changes what a page shows, redraw it and say at the top which state it shows, or the person marks faults that are already cured.
+
+**Test before handing a page over:**
+
+1. An old mark loads, a new mark saves, and a reload keeps it.
+2. A narrow screen fits, and the console is clean.
+3. **Every control changes the output somewhere.** On one choices page an option made the sketch ignore two others. Nothing threw, the checks in 1 and 2 had all passed, and the person stopped marking.
+4. Drags work with a real pointer and a real finger, if the page has any.
+5. One part of the page matches a screenshot of the real thing.
+
+Then say what was tested and what has not been seen in the person's own browser.
+
+**Reading the marks:**
+
+- Read them when the person says they have marked, not on a timer.
+- Report counts by kind first, then the notes word for word, then what they mean.
+- Where the automatic check and the marks disagree, read the disagreements; do not bend the rule to fit. They usually name the next piece of work.
+
+**When not to build one:** a yes-or-no question, a handful of items that fit in a chat table, or anything a check judges as well as the person can.
+
+**What the tool does not do here:** the log has no record for a person's marks or their verdict, there is no kit for building a page, and no gate waits for the verdict. Until that changes, copy the marks into the project as a file and name it in the task record's notes.
 
 ## Keeping this guide true
 

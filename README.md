@@ -62,7 +62,9 @@ Known gaps: the launcher described above; the design document and the decision l
 
 Each part of the tool was reviewed by a model from a different vendor than the one that wrote it, and each reviewer's findings were checked against the code before anything was changed. The content gate has a mutation proof: 82 deliberate breakages, each of which turns the expected controls red. The gaps closed in it on 2026-12-23 and 2026-12-26 have a proof of their own here: `proofs/content-gate-gaps-mutations.py`, 38 breakages. The scoreboard, the log and the registry have one for the faults found on those days: `proofs/scoreboard-log-registry-mutations.py`, 29 breakages. The controls archive has one too: `proofs/controls-archive-mutations.py`, 55 breakages.
 
-Most of those records are still in the lab repository, so they are the author's report and cannot be checked from here yet. The first one that can is in [docs/reviews](docs/reviews): the outside review of this repository's packaging and of this README, word for word, with what was done about each finding.
+**The last fixes have had no outside review.** The fixes made after the final review round of 2026-12-26, and the lint change of 2026-12-27, were checked by the selftest and its new cases, and read by no model from another vendor. The verification files of 2026-12-26 in [docs/reviews](docs/reviews) say so for each branch.
+
+Most of the earlier records are still in the lab repository, so they are the author's report and cannot be checked from here yet. The ones that can are in [docs/reviews](docs/reviews): the outside reviews of this repository's packaging, its README, its contract and guide, the content gate's gaps and the installed copy, word for word, with what was done about each finding.
 
 ## License
 
