@@ -22,11 +22,19 @@ tree, a source distribution, and a wheel from that source distribution. The chec
   earlier build left), when git will not say or cannot be started in a clone, when a leftover lies
   in there and the sources are no clone, when
   fixtures/ cannot be packed, and when the archive that came with the sources is damaged or missing, though
-  an earlier build left one.
+  an earlier build left one;
+- a build from a clone checks the wheel or source distribution it has made: it stops when that carries an
+  earlier build's archive (setuptools told to skip the build step, or to build into another folder) or a
+  module git does not track, and for a command whose package it cannot check; a linked worktree and a
+  clone git tracks no controls in are clones; a leftover git tracks is a leftover; and after a kept
+  staging folder with a newer-dated archive and a killed build's leavings, the next wheel carries the
+  fresh archive and nothing of theirs.
 
 It does not start on a checkout whose own build would stop for what git says of fixtures/. Its own
-git commands run only in the copies it makes: git's variables that name a repository are dropped
-from the environment, and each command that changes a repository first asks git which one it is in.
+git commands run only in the copies it makes: git's variables that name a repository or carry
+settings are dropped from the environment, hooks and git's own upkeep are off, and each command that
+can change a repository first asks git which one it is in. It asks git what belongs in fixtures/
+through the function the build asks with.
 
 Needs the network once, to fetch setuptools into the build environment; the install itself is
 offline. Run from the repository's root: python3 proofs/installed-copy.py
@@ -50,6 +58,9 @@ TOP_ONLY = (".git", "build", "dist", "*.egg-info", ".venv")  # what a build or a
 HOOK = "import sys; from setuptools import build_meta as b; print(getattr(b, sys.argv[1])(sys.argv[2]))"
 problems = []
 
+sys.path.insert(0, REPO)
+from harnesslib import controls  # noqa: E402  (standard library only)
+
 
 def left_out(folder: str, names: list) -> list:
     """What the copy leaves out: a checkout's own leftovers at the top, byte-code caches, and an archive built earlier."""
@@ -68,15 +79,16 @@ def step(ok: bool, text: str) -> bool:
     return ok
 
 
-# Under a hook these name the caller's repository, and git obeys them wherever it is started.
-GIT_SAYS_WHERE = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY",
-                  "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GIT_PREFIX")
+# The proof's own repositories: no hook of anybody's runs in them, and git's upkeep, which runs on after a command and
+# removes files while a folder is being copied, stays off.
+QUIET_GIT = ("-c", "core.hooksPath=" + os.devnull, "-c", "maintenance.auto=false", "-c", "gc.auto=0")
 
 
 def clean_env(**more: str) -> dict:
-    """The caller's environment without what would send Python or git elsewhere; `more` is set after that."""
-    dropped = ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV") + GIT_SAYS_WHERE
-    return dict({k: v for k, v in os.environ.items() if k not in dropped}, **more)
+    """The caller's environment without what would send Python or git elsewhere, or hand git settings (a hooks
+    folder, a folder to trust); `more` is set after that."""
+    dropped = ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV") + controls.GIT_SAYS_WHERE
+    return dict({k: v for k, v in os.environ.items() if k not in dropped and not k.startswith("GIT_CONFIG")}, **more)
 
 
 def run(argv: list, cwd: str, **env: str) -> subprocess.CompletedProcess:
@@ -92,14 +104,21 @@ def must(argv: list, cwd: str) -> str:
     return p.stdout.decode("utf-8", "replace")
 
 
+def git_new(folder: str) -> None:
+    """Make the folder a repository of the proof's own. Where it lands is the folder: nothing in the environment says otherwise."""
+    must(["git", *QUIET_GIT, "init", "-q"], folder)
+    git_in(folder, "rev-parse", "--git-dir")
+
+
 def git_in(folder: str, *argv: str) -> str:
-    """Run git in a repository this proof made, and only there: these commands stage, commit and thin a checkout."""
+    """Run git in a repository this proof made, and only there: these commands stage, commit and thin a checkout,
+    and one that only looks can still write the index anew."""
     top = run(["git", "rev-parse", "--show-toplevel"], folder)
     if top.returncode != 0 or os.path.realpath(top.stdout.decode("utf-8", "replace").strip()) != os.path.realpath(folder):
         print(f"ERROR installed-copy: git would not work on the proof's own copy in {os.path.basename(folder)}/ but on "
               "another repository; nothing was changed there")
         sys.exit(3)
-    return must(["git", *argv], folder)
+    return must(["git", *QUIET_GIT, *argv], folder)
 
 
 def venv(path: str) -> str:
@@ -129,6 +148,80 @@ def refused_build(builder: str, source: str, out: str, why: str, label: str, **e
          f"{label}: the build stops: {line[:170]}")
 
 
+def refused_setup(builder: str, source: str, out: str, argv: list, why: str, label: str) -> None:
+    """A build started through setup.py's own commands must stop, saying why, and leave no package."""
+    os.makedirs(out)
+    p = run([builder, "setup.py", "-q", *argv], source)
+    said = p.stderr.decode("utf-8", "replace")
+    line = next((x for x in said.splitlines() if x.startswith("ERROR build:")), "no ERROR line")
+    step(p.returncode != 0 and why in line and "Traceback" not in said and not os.listdir(out),
+         f"{label}: the build stops: {line[:170]}")
+
+
+def finished_packages(tmp: str, builder: str, whole: str, archive_name: str) -> None:
+    """What the build checks last is the package itself: the roads on which the packing on the way is not what ships."""
+    def copy(name: str) -> str:
+        made = shutil.copytree(whole, os.path.join(tmp, name), symlinks=True)
+        git_in(made, "update-index", "-q", "--refresh")
+        return made
+
+    def old_archive(folder: str) -> str:
+        os.makedirs(folder, exist_ok=True)  # a build that stopped has left the modules there already
+        controls.build(os.path.join(whole, "fixtures", "module"), os.path.join(folder, archive_name))  # whole, and not this tree's
+        return os.path.join(folder, archive_name)
+
+    def out(name: str) -> str:
+        return os.path.join(tmp, "out-" + name)
+
+    # Told to skip the build step, setuptools makes the wheel from what an earlier build left in build/lib.
+    skipped = copy("skipped")
+    old_archive(os.path.join(skipped, "build", "lib", "harnesslib"))
+    refused_setup(builder, skipped, out("skipped"), ["bdist_wheel", "--skip-build", "--dist-dir", out("skipped")],
+                  "is not what a pack of the controls gives now", "a wheel made with --skip-build from an earlier build's archive")
+    # Told to build into another folder, it packs there and makes the wheel from build/lib all the same.
+    elsewhere = copy("elsewhere")
+    old_archive(os.path.join(elsewhere, "build", "lib", "harnesslib"))
+    refused_setup(builder, elsewhere, out("elsewhere"),
+                  ["build_py", "--build-lib", os.path.join(tmp, "other-lib"), "bdist_wheel", "--dist-dir", out("elsewhere")],
+                  "is not what a pack of the controls gives now", "a wheel made from build/lib after the packing went to another folder")
+    # A file in the package's folder that git does not track would ship beside the modules.
+    stray = copy("stray")
+    with open(os.path.join(stray, "harnesslib", "stray.py"), "wb") as fh:
+        fh.write(b"x = 1\n")
+    refused_build(builder, stray, out("stray-wheel"), "are not in git: 'harnesslib/stray.py'", "a wheel with a module git does not track")
+    refused_setup(builder, stray, out("stray-sdist"), ["sdist", "--dist-dir", out("stray-sdist")],
+                  "are not in git: 'harnesslib/stray.py'", "a source distribution with a module git does not track")
+    # Commands that make or install a package by a road that is not checked.
+    refused_setup(builder, copy("unchecked"), out("unchecked"), ["bdist_egg", "--dist-dir", out("unchecked")],
+                  "this build cannot check", "a command whose package cannot be checked")
+    # What earlier builds leave where setuptools stages a wheel and where a killed build was packing: a newer-dated
+    # archive setuptools would not copy over, and a half-written one. The next ordinary build ships neither.
+    kept = copy("kept")
+    os.makedirs(out("kept-first"))
+    must([builder, "setup.py", "-q", "bdist_wheel", "--keep-temp", "--dist-dir", out("kept-first")], kept)
+    staged = glob.glob(os.path.join(kept, "build", "bdist.*", "wheel", "harnesslib", archive_name))
+    step(len(staged) == 1, f"a build told to keep its staging folder leaves {len(staged)} staged archive(s)")
+    if staged:
+        os.unlink(staged[0])
+        old = old_archive(os.path.join(tmp, "old-archive"))
+        shutil.copyfile(old, staged[0])
+        ahead = time.time() + 3600
+        os.utime(staged[0], (ahead, ahead))
+    for folder in (os.path.join(kept, "build", "lib", "harnesslib"), os.path.join(kept, "harnesslib")):
+        with open(os.path.join(folder, ".controls-killed"), "wb") as fh:
+            fh.write(b"what a killed build was writing")
+    os.makedirs(out("kept"))
+    wheel = os.path.join(out("kept"), must([builder, "-c", HOOK, "build_wheel", out("kept")], kept).split()[-1])
+    fresh = os.path.join(tmp, "fresh-archive")
+    os.makedirs(fresh)
+    controls.build(os.path.join(whole, "fixtures"), os.path.join(fresh, archive_name))
+    with zipfile.ZipFile(wheel) as zf, open(os.path.join(fresh, archive_name), "rb") as fh:
+        names = [n for n in zf.namelist() if n.startswith("harnesslib/")]
+        step(zf.read("harnesslib/" + archive_name) == fh.read() and not any(".controls-" in n for n in names),
+             "after a kept staging folder with a newer-dated old archive, and a killed build's leavings: the next wheel carries "
+             "the fresh archive and nothing of theirs")
+
+
 def bad_builds(tmp: str, builder: str, tree: str, unpacked: str, archive_name: str) -> None:
     """The editable install from both kinds of source, and the builds that must not end in a package."""
     def copy(of: str, name: str) -> str:
@@ -143,18 +236,20 @@ def bad_builds(tmp: str, builder: str, tree: str, unpacked: str, archive_name: s
             step(not any(n.endswith(archive_name) for n in zf.namelist()), f"an editable install from {label} builds, and packs no archive")
 
     clone = copy(tree, "clone")
-    must(["git", "init", "-q"], clone)
+    git_new(clone)
     git_in(clone, "add", "-A", "-f")
     # A clone as git made it, built where there is no git to start: nothing says what belongs in fixtures/.
     no_git = os.path.join(tmp, "path-without-git")
     os.mkdir(no_git)
     refused_build(builder, clone, os.path.join(tmp, "out-no-git"), "git cannot be started", "a clone, and no git on the PATH", PATH=no_git)
     # A sparse checkout that leaves one group out. Its files were never written, and git does not call them deleted.
-    sparse = shutil.copytree(clone, os.path.join(tmp, "sparse"), symlinks=True)
-    git_in(sparse, "-c", "user.name=proof", "-c", "user.email=proof@example.invalid", "-c", "commit.gpgsign=false",
-           "-c", "core.hooksPath=" + os.devnull, "commit", "-q", "-m", "the tree")
+    whole = shutil.copytree(clone, os.path.join(tmp, "whole"), symlinks=True)
+    git_in(whole, "-c", "user.name=proof", "-c", "user.email=proof@example.invalid", "-c", "commit.gpgsign=false",
+           "commit", "-q", "-m", "the tree")
+    sparse = shutil.copytree(whole, os.path.join(tmp, "sparse"), symlinks=True)
+    git_in(sparse, "update-index", "-q", "--refresh")
     git_in(sparse, "sparse-checkout", "set", "--no-cone", "/*", "!/fixtures/lint/")
-    deleted = must(["git", "ls-files", "--deleted", "--", "fixtures"], sparse).split()
+    deleted = git_in(sparse, "ls-files", "--deleted", "--", "fixtures").split()
     step(not os.path.exists(os.path.join(sparse, "fixtures", "lint")) and not deleted,
          f"a sparse checkout leaves fixtures/lint/ out, and git calls {len(deleted)} file(s) deleted")
     refused_build(builder, sparse, os.path.join(tmp, "out-sparse"), "are missing from fixtures/", "a sparse checkout without one group")
@@ -164,10 +259,29 @@ def bad_builds(tmp: str, builder: str, tree: str, unpacked: str, archive_name: s
     git_in(bare, "update-index", "-q", "--refresh")  # a copy's files have new dates, and git leaves in place what it has not looked at
     git_in(bare, "sparse-checkout", "set", "--no-cone", "/*", "!/fixtures/")
     shutil.copyfile(os.path.join(unpacked, "harnesslib", archive_name), os.path.join(bare, "harnesslib", archive_name))
-    dirty = must(["git", "status", "--porcelain"], bare).split()
+    dirty = git_in(bare, "status", "--porcelain").split()
     step(not os.path.lexists(os.path.join(bare, "fixtures")) and not dirty,
          f"a sparse checkout leaves all of fixtures/ out, an archive lies there, and git calls {len(dirty)} file(s) changed")
     refused_build(builder, bare, os.path.join(tmp, "out-bare"), "fixtures/ is not there", "a sparse checkout without fixtures/, beside an old archive")
+    # The same with the controls taken out of git as well: it tracks none, and that is not "no clone".
+    emptied = shutil.copytree(whole, os.path.join(tmp, "emptied"), symlinks=True)
+    git_in(emptied, "rm", "-r", "-q", "fixtures")
+    shutil.copyfile(os.path.join(unpacked, "harnesslib", archive_name), os.path.join(emptied, "harnesslib", archive_name))
+    refused_build(builder, emptied, os.path.join(tmp, "out-emptied"), "fixtures/ is not there", "a clone git tracks no controls in, beside an old archive")
+    # A linked worktree: its .git is a file, and it is a clone like any other.
+    linked = os.path.join(tmp, "linked")
+    git_in(whole, "worktree", "add", "-q", "--detach", linked)
+    with open(os.path.join(linked, "fixtures", "module", "stray.txt"), "wb") as fh:
+        fh.write(b"x")
+    step(os.path.isfile(os.path.join(linked, ".git")), "a linked worktree has a file for its .git")
+    refused_build(builder, linked, os.path.join(tmp, "out-linked"), "not in git", "a linked worktree with a file git does not track")
+    # A leftover that was added to git by force is tracked, and is a leftover still.
+    forced = shutil.copytree(whole, os.path.join(tmp, "forced"), symlinks=True)
+    with open(os.path.join(forced, "fixtures", "module", ".DS_Store"), "wb") as fh:
+        fh.write(b"x")
+    git_in(forced, "add", "-f", "fixtures/module/.DS_Store")
+    refused_build(builder, forced, os.path.join(tmp, "out-forced"), "leftover", "a leftover git tracks")
+    finished_packages(tmp, builder, whole, archive_name)
     with open(os.path.join(clone, ".gitignore"), "a", encoding="utf-8") as fh:
         fh.write("\n.DS_Store\n")
     with open(os.path.join(clone, "fixtures", "module", ".DS_Store"), "wb") as fh:
@@ -231,11 +345,12 @@ def controls_run(argv: list, cwd: str, **env: str) -> tuple:
 
 
 def main() -> int:
-    sys.path.insert(0, REPO)
-    from harnesslib import controls
-
-    if os.path.lexists(os.path.join(REPO, ".git")):
-        tracked = [n[len("fixtures/"):] for n in must(["git", "ls-files", "-z", "--", "fixtures"], REPO).split("\0") if n]
+    try:
+        tracked = controls.git_tracks(REPO, "fixtures")  # asked as the build asks
+    except controls.Refused as exc:
+        print(f"ERROR installed-copy: a build from here would stop: {exc}")
+        return 3
+    if tracked is not None:
         try:
             apart = controls.not_as_listed(os.path.join(REPO, "fixtures"), tracked)
         except controls.Refused as exc:
@@ -297,7 +412,7 @@ def main() -> int:
         project = os.path.join(tmp, "project")
         temp = os.path.join(project, "tmp")
         os.makedirs(temp)
-        must(["git", "init", "-q"], project)
+        git_new(project)
         project_before = tree_of(project)
         command, inside_it = [os.path.join(os.path.dirname(python), "harness"), "selftest"], {"TMPDIR": temp, "GIT_DIR": os.path.join(project, ".git")}
         code, there, said, errors = controls_run(command, project, **inside_it)

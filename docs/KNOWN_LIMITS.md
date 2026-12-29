@@ -25,6 +25,9 @@ Faults that outside reviews found on 2026-12-26 and 2026-12-28 and that are not 
 
 ## Installing, and the selftest
 
+- **A change to the controls in the instant after the build's last check.** A build from a clone checks the finished wheel or source distribution against a pack of `fixtures/` made at that moment and against what git tracks then. A file that changes after that moment is not seen. Build from a checkout nothing else is writing to.
+- **A disk that gives a name in another composition than git lists it.** The build compares names as they are spelt, because git can track two names that differ only in how a letter is composed. On a disk that changes the composition, a control whose name has an accented letter stops the build though the checkout is clean. Every control's name is plain ASCII today.
+- **The finished package is checked in `harnesslib/` only.** Its metadata and its `harness` command are as setuptools made them.
 - **Sources without `.git` that lack controls.** A build from a clone stops when a control git tracks is gone. A build from a source download cannot know: it packs what is there, and `harness selftest` in that copy passes on fewer cases. Its result line gives the number.
 - **An editable install of a damaged tree.** With an empty `fixtures/` or no `bin/harness` the install succeeds. `harness selftest` is then an ERROR, not a PASS.
 - **`pip install --target` into a folder that also holds a package named `fixtures`** and a `bin/harness` can be taken for a checkout, and the selftest then looks for its controls in that package and ends in an ERROR.

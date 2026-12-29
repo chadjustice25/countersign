@@ -219,20 +219,40 @@ def held_against_a_list(tree: str) -> None:
         os.unlink(at("empty"))
         with open(at("deep/stray.txt"), "wb") as fh:
             fh.write(b"stray\n")
-    elif CASE == "positive-controls-listed-other-composition":
-        # The disk gives the letter as e and a mark; the list, as git may, gives it as one character.
+    elif CASE == "negative-controls-listed-other-composition":
+        # The folder has the letter as e and a mark; the list has it as one character. Git can track both
+        # names, so to take them for one could lose a tracked file unseen. They are two names.
         with open(at("cafe\u0301.txt"), "wb") as fh:
             fh.write(b"one file\n")
         names = sorted(names + ["caf\u00e9.txt"])
+        try:
+            controls.build(tree, os.path.join(os.path.dirname(tree), "listed.zip"), names)
+        except controls.NotAsListed as exc:
+            done(r.FAIL, str(exc).encode("ascii", "backslashreplace").decode("ascii"))
+        done(r.PASS, "the folder was packed")
     elif CASE == "negative-controls-listed-when-packing":
         # What is packed is held against the list, not only what was looked at before.
         with open(at("deep/stray.txt"), "wb") as fh:
             fh.write(b"stray\n")
         try:
             controls.build(tree, os.path.join(os.path.dirname(tree), "listed.zip"), names)
-        except controls.Refused as exc:
-            done(r.FAIL, str(exc))
+        except controls.NotAsListed as exc:
+            done(r.FAIL, f"not packed: not in the list {exc.extra}; listed and not there {exc.gone}")
         done(r.PASS, "the folder was packed")
+    elif CASE == "negative-controls-listed-when-packing-missing":
+        # The same for a listed file that is gone by the time the folder is packed.
+        os.unlink(at("plain.txt"))
+        try:
+            controls.build(tree, os.path.join(os.path.dirname(tree), "listed.zip"), names)
+        except controls.NotAsListed as exc:
+            done(r.FAIL, f"not packed: not in the list {exc.extra}; listed and not there {exc.gone}")
+        done(r.PASS, "the folder was packed")
+    elif CASE == "positive-controls-listed-one-use":
+        # The list may be something that can be read once only, as a generator is.
+        extra, gone = controls.not_as_listed(tree, iter(names))
+        if extra or gone:
+            done(r.FAIL, f"not in the list: {extra}; listed and not there: {gone}")
+        controls.build(tree, os.path.join(os.path.dirname(tree), "listed.zip"), iter(names))
     elif CASE != "positive-controls-listed-agrees":
         raise KeyError(CASE)
     extra, gone = controls.not_as_listed(tree, names)

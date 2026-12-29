@@ -163,24 +163,38 @@ MUTATIONS = {
         "if type(size) is not int or size < 0", "if not isinstance(size, int) or size < 0", {N + "size-true"}),
     # a folder held against the list of what belongs in it (the build: fixtures/ against what git tracks)
     "what the list does not name is not looked for": (
-        "return sorted(there[k] for k in there.keys() - wanted.keys()), ", "return [], ",
-        {N + "listed-extra-file", N + "listed-extra-link", N + "listed-both-ways", N + "listed-when-packing"}),
+        "    return sorted(there - wanted), ", "    return [], ",
+        {N + "listed-extra-file", N + "listed-extra-link", N + "listed-both-ways", N + "listed-when-packing", N + "listed-other-composition"}),
     "what the folder lacks is not looked for": (
-        ", sorted(wanted[k] for k in wanted.keys() - there.keys())", ", []",
-        {N + "listed-missing-file", N + "listed-missing-folder", N + "listed-both-ways"}),
+        ", sorted(wanted - there)", ", []",
+        {N + "listed-missing-file", N + "listed-missing-folder", N + "listed-both-ways", N + "listed-when-packing-missing",
+         N + "listed-other-composition"}),
     "only the first path the list does not name is told": (
-        "return sorted(there[k] for k in there.keys() - wanted.keys()), ", "return sorted(there[k] for k in there.keys() - wanted.keys())[:1], ",
-        {N + "listed-both-ways"}),
+        "    return sorted(there - wanted), ", "    return sorted(there - wanted)[:1], ", {N + "listed-both-ways"}),
     "as many paths as the list has is taken for agreement": (
-        "    return sorted(there[k] for k in there.keys() - wanted.keys()), ",
-        "    if len(there) == len(wanted):\n        return [], []\n    return sorted(there[k] for k in there.keys() - wanted.keys()), ",
-        {N + "listed-both-ways"}),
-    "names are compared as they are spelt, not as composed": (
-        'there = {unicodedata.normalize("NFC", p): p for p in paths}', "there = {p: p for p in paths}",
-        {P + "listed-other-composition"}),
+        "    return sorted(there - wanted), ",
+        "    if len(there) == len(wanted):\n        return [], []\n    return sorted(there - wanted), ",
+        {N + "listed-both-ways", N + "listed-other-composition"}),
+    "names are compared as composed, not as they are spelt": (
+        "    there, wanted = set(paths), set(listed)",
+        '    there, wanted = ({unicodedata.normalize("NFC", p) for p in x} for x in (paths, listed))',
+        {N + "listed-other-composition"}),
     "what is packed is not held against the list": (
         "    if listed is not None:\n        extra, gone = apart(", "    if False:\n        extra, gone = apart(",
-        {N + "listed-when-packing"}),
+        {N + "listed-when-packing", N + "listed-when-packing-missing", N + "listed-other-composition"}),
+    "what is packed is refused only for what the list does not name": (
+        "        if extra or gone:\n            raise NotAsListed(extra, gone)", "        if extra:\n            raise NotAsListed(extra, gone)",
+        {N + "listed-when-packing-missing"}),
+    "the two lists change places in the refusal": (
+        "        self.extra, self.gone = extra, gone", "        self.extra, self.gone = gone, extra",
+        {N + "listed-when-packing", N + "listed-when-packing-missing"}),
+    "the list is read twice": (
+        '    return apart([str(e["path"]) for e in entries_of(root)], listed)',
+        '    list(listed)\n    return apart([str(e["path"]) for e in entries_of(root)], listed)',
+        {P + "listed-one-use"}),
+    "another composition is not told of": (
+        '+ (f"; {alike} of them differ from a listed name only in how a letter is composed" if alike else ""))', ')',
+        {N + "listed-other-composition"}),
 }
 
 

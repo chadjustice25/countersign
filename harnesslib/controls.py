@@ -31,6 +31,7 @@ import hashlib
 import json
 import os
 import stat
+import subprocess
 import tempfile
 import unicodedata
 import zipfile
@@ -57,8 +58,10 @@ class NotAsListed(Refused):
     """A folder that does not hold exactly what the list given with it names."""
 
     def __init__(self, extra: List[str], gone: List[str]):
+        alike = composed_alike(extra, gone)
         super().__init__(f"{len(extra)} path(s) are not in the list ({', '.join(shown(p) for p in extra[:3])}) and "
-                         f"{len(gone)} listed path(s) are not there ({', '.join(shown(p) for p in gone[:3])})")
+                         f"{len(gone)} listed path(s) are not there ({', '.join(shown(p) for p in gone[:3])})"
+                         + (f"; {alike} of them differ from a listed name only in how a letter is composed" if alike else ""))
         self.extra, self.gone = extra, gone
 
 
@@ -178,13 +181,45 @@ def entries_of(root: str) -> List[Entry]:
 def apart(paths: Iterable[str], listed: Iterable[str]) -> Tuple[List[str], List[str]]:
     """The paths the list does not name, and the listed paths that are not among them, each sorted.
 
-    A name is compared in its composed form: git may list a letter as one character where the disk
-    gives it as a letter and a mark, and that is one file. Two names that differ only so cannot
-    both be packed (`one_spelling`), so nothing is hidden by it.
+    Names are compared as they are spelt. Git can track two names that differ only in how a letter is
+    composed, and a disk can give a name in another form than git lists it; to take such names for
+    one would let a tracked file go missing unseen, so a build from such a disk stops and says so.
     """
-    there = {unicodedata.normalize("NFC", p): p for p in paths}
-    wanted = {unicodedata.normalize("NFC", p): p for p in listed}
-    return sorted(there[k] for k in there.keys() - wanted.keys()), sorted(wanted[k] for k in wanted.keys() - there.keys())
+    there, wanted = set(paths), set(listed)
+    return sorted(there - wanted), sorted(wanted - there)
+
+
+def composed_alike(extra: Iterable[str], gone: Iterable[str]) -> int:
+    """How many of the paths that are not in the list are a listed path in another composition."""
+    wanted = {unicodedata.normalize("NFC", p) for p in gone}
+    return sum(1 for p in extra if unicodedata.normalize("NFC", p) in wanted)
+
+
+# Under a git hook these name the caller's repository, and git obeys them wherever it is started.
+GIT_SAYS_WHERE = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY",
+                  "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GIT_PREFIX")
+
+
+def git_tracks(repo: str, folder: str) -> Optional[List[str]]:
+    """The files git tracks under repo/folder, by their path from there. None when repo is no clone.
+
+    Asked of the checkout the folder lies in, whatever the environment says of another. Refused when
+    git cannot be started or will not say: a clone's folder is packed only when it can be held
+    against what git tracks.
+    """
+    if not os.path.lexists(os.path.join(repo, ".git")):
+        return None
+    env = {k: v for k, v in os.environ.items() if k not in GIT_SAYS_WHERE}
+    try:
+        p = subprocess.run(["git", "-C", repo, "ls-files", "-z", "--", folder], env=env,
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    except OSError as exc:  # no git on the PATH, as in a slim container image
+        raise Refused(f"this is a clone and git cannot be started ({exc.strerror or exc}), so the build cannot tell what "
+                      f"belongs in {folder}/. Put git on the PATH, or build from a copy without .git")
+    if p.returncode != 0:  # a clone that belongs to somebody else, for one: a folder mounted into a container
+        said = (p.stderr.decode("utf-8", "replace").strip().splitlines() or [f"exit {p.returncode}"])[0]
+        raise Refused(f"git cannot say what it tracks in {folder}/ ({said[:200]}). Put that right, or build from a copy without .git")
+    return [os.fsdecode(n)[len(folder) + 1:] for n in p.stdout.split(b"\0") if n]
 
 
 def not_as_listed(root: str, listed: Iterable[str]) -> Tuple[List[str], List[str]]:
@@ -194,7 +229,7 @@ def not_as_listed(root: str, listed: Iterable[str]) -> Tuple[List[str], List[str
     held against the whole list. Asking git only for what was deleted is not enough: a sparse
     checkout never wrote the files out, and git does not call them deleted.
     """
-    return apart((str(e["path"]) for e in entries_of(root)), listed)
+    return apart([str(e["path"]) for e in entries_of(root)], listed)
 
 
 def build(root: str, out: str, listed: Optional[Iterable[str]] = None) -> Dict[str, object]:

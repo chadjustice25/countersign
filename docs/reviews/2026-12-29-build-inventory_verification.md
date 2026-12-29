@@ -8,6 +8,8 @@ The review is `2026-12-29-build-inventory_gpt-6.3-astra.md`, word for word: GPT-
 
 Every finding was checked against the files before anything was changed. **All six hold, and all six were answered in code.**
 
+> **Later the same day:** a second review read this answer and found it wanting in five of the six rows; row 4 was withdrawn. See `2026-12-29-build-inventory-second_verification.md`. The table below is left as it was written.
+
 ## What was done about each finding
 
 | # | Finding | How it was checked | What was done |
