@@ -219,6 +219,8 @@ def held_against_a_list(tree: str) -> None:
         os.unlink(at("empty"))
         with open(at("deep/stray.txt"), "wb") as fh:
             fh.write(b"stray\n")
+    elif CASE == "negative-controls-listed-space-after-name":
+        names = sorted(n + " " if n == "plain.txt" else n for n in names)  # a name is its every character: git tracks `a` and `a ` apart
     elif CASE == "negative-controls-listed-other-composition":
         # The folder has the letter as e and a mark; the list has it as one character. Git can track both
         # names, so to take them for one could lose a tracked file unseen. They are two names.

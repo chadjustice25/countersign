@@ -201,7 +201,8 @@ GIT_SAYS_WHERE = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"
 
 
 def git_tracks(repo: str, folder: str) -> Optional[List[str]]:
-    """The files git tracks under repo/folder, by their path from there. None when repo is no clone.
+    """The files git tracks under repo/folder, by their path from there; with "" for the folder, all it
+    tracks. None when repo is no clone.
 
     Asked of the checkout the folder lies in, whatever the environment says of another. Refused when
     git cannot be started or will not say: a clone's folder is packed only when it can be held
@@ -211,15 +212,15 @@ def git_tracks(repo: str, folder: str) -> Optional[List[str]]:
         return None
     env = {k: v for k, v in os.environ.items() if k not in GIT_SAYS_WHERE}
     try:
-        p = subprocess.run(["git", "-C", repo, "ls-files", "-z", "--", folder], env=env,
+        p = subprocess.run(["git", "-C", repo, "ls-files", "-z", *(["--", folder] if folder else [])], env=env,
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     except OSError as exc:  # no git on the PATH, as in a slim container image
         raise Refused(f"this is a clone and git cannot be started ({exc.strerror or exc}), so the build cannot tell what "
-                      f"belongs in {folder}/. Put git on the PATH, or build from a copy without .git")
+                      f"belongs in {folder or 'the package'}/. Put git on the PATH, or build from a copy without .git")
     if p.returncode != 0:  # a clone that belongs to somebody else, for one: a folder mounted into a container
         said = (p.stderr.decode("utf-8", "replace").strip().splitlines() or [f"exit {p.returncode}"])[0]
         raise Refused(f"git cannot say what it tracks in {folder}/ ({said[:200]}). Put that right, or build from a copy without .git")
-    return [os.fsdecode(n)[len(folder) + 1:] for n in p.stdout.split(b"\0") if n]
+    return [os.fsdecode(n)[len(folder) + 1 if folder else 0:] for n in p.stdout.split(b"\0") if n]
 
 
 def not_as_listed(root: str, listed: Iterable[str]) -> Tuple[List[str], List[str]]:

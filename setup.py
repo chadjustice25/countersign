@@ -10,7 +10,9 @@ from the sources, so nothing is packed.
 What is packed on the way is not what counts: setuptools copies it more than once before a package
 is made, and has options that leave the packing out. So the finished wheel or source distribution is
 opened again and held against the sources (`check_package`), and removed if it is not what a pack
-made now would give. Commands that make or install a package this file cannot check are refused.
+made now would give, or if it holds anything else that would be installed or built from. Commands
+that make or install a package this file cannot check are refused. Nothing of the person's is
+removed to make a build work: a staging folder an earlier build left is theirs to remove.
 Everything else is in pyproject.toml.
 """
 import os
@@ -21,7 +23,7 @@ import tempfile
 import zipfile
 from typing import Callable, List, Optional, Tuple
 
-from setuptools import setup
+from setuptools import Distribution, setup
 from setuptools.command.build_py import build_py
 from setuptools.command.sdist import sdist
 
@@ -38,7 +40,7 @@ from harnesslib import controls  # noqa: E402  (standard library only)
 FIXTURES = os.path.join(HERE, "fixtures")
 CAME_WITH = os.path.join(HERE, "harnesslib", controls.ARCHIVE_NAME)
 LEFTOVERS = {".DS_Store", "Thumbs.db", "__pycache__", ".git"}  # never a control; looked for where git cannot be asked, too
-# They make or install a package by a road that does not end in check_package.
+# They make or install a package by a road that does not end in check_package (see Checked).
 UNCHECKED = {"bdist", "bdist_dumb", "bdist_egg", "bdist_rpm", "install", "install_lib"}
 
 
@@ -78,6 +80,9 @@ def check_sources() -> Tuple[bool, Optional[List[str]]]:
     """Whether the controls come from fixtures/ (True) or from the archive that came with the sources,
     and what git tracks in fixtures/ (None when this is no clone). Stops if neither will do."""
     listed = tracked()
+    if listed is None and os.path.isdir(FIXTURES) and os.path.lexists(CAME_WITH):
+        stop("these sources have both a fixtures/ folder and a harnesslib/controls.zip, and no git to say which holds "
+             "the controls. A source distribution carries the archive only, and a copy of the repository the folder only")
     if os.path.isdir(FIXTURES):
         if listed is not None:
             try:
@@ -125,34 +130,91 @@ def pack(package_dir: str) -> None:
     fresh(os.path.join(package_dir, controls.ARCHIVE_NAME))
 
 
-def check_package(what: str, path: str, names: List[str], read: Callable[[str], bytes], top: str) -> None:
-    """Hold a finished wheel or source distribution against the sources; remove it and stop if it differs.
+def differs(what: str, names: List[str], archive: bytes, top: str) -> Optional[str]:
+    """Why a finished package is not what the sources give, or None.
 
-    Its harnesslib/ may hold only files git tracks there, and the archive. The archive must be, byte
-    for byte, what a pack made now gives: git is asked again and fixtures/ is read again, so what
-    setuptools copied in between, or was told to leave out, cannot stand in for it.
+    It may hold its metadata, files git tracks, and the archive: nothing else that would be installed
+    or built from. The archive must be, byte for byte, what a pack made now gives: git is asked again
+    and fixtures/ is read again, so what setuptools copied in between, or was told to leave out,
+    cannot stand in for it.
     """
-    def refuse(why: str) -> None:
-        os.unlink(path)
-        stop(f"the {what} that was built is not what the sources give, and was removed: {why}")
-
     inside = top + "harnesslib/"
+    if [n for n in names if not n.startswith(top)]:
+        return "it holds files outside its one top folder"
+    rest = [n[len(top):] for n in names if not n.startswith(inside) and not n.endswith("/")]
+    if what == "wheel":  # pip installs what lies in a wheel's .data folder over the package's own files
+        odd = [n for n in rest if not n.split("/")[0].endswith(".dist-info")]
+        if odd:
+            return f"{len(odd)} file(s) in it are neither in harnesslib/ nor its metadata: {some(odd)}. Remove build/ and build again"
+    else:  # a wheel built from it packs a fixtures/ it finds, and has no git to hold it against
+        everything = tracked("")
+        odd = [n for n in rest if n.startswith("fixtures/") or (
+            everything is not None and n not in everything and n not in ("PKG-INFO", "setup.cfg")
+            and not n.split("/")[0].endswith(".egg-info"))]
+        if odd:
+            return (f"{len(odd)} file(s) in it are from fixtures/, which it must not carry, or are not in git: {some(odd)}. "
+                    f"Remove {top.rstrip('/')}/ if an earlier build left it, and whatever names such files to setuptools")
     ours = sorted(n[len(inside):] for n in names if n.startswith(inside) and not n.endswith("/"))
     if controls.ARCHIVE_NAME not in ours:
-        refuse(f"it has no harnesslib/{controls.ARCHIVE_NAME}, so `harness selftest` would have no controls in the installed copy")
+        return f"it has no harnesslib/{controls.ARCHIVE_NAME}, so `harness selftest` would have no controls in the installed copy"
     known = tracked("harnesslib")
     if known is not None:
         strays = [n for n in ours if n not in known and n != controls.ARCHIVE_NAME]
         if strays:
-            refuse(f"{len(strays)} file(s) in its harnesslib/ are not in git: {some(['harnesslib/' + n for n in strays])}. "
-                   "Remove them from harnesslib/ and build/, or `git add` them")
+            return (f"{len(strays)} file(s) in its harnesslib/ are not in git: {some(['harnesslib/' + n for n in strays])}. "
+                    "Remove them from harnesslib/ and build/, or `git add` them")
     with tempfile.TemporaryDirectory() as tmp:
         fresh(os.path.join(tmp, controls.ARCHIVE_NAME))
         with open(os.path.join(tmp, controls.ARCHIVE_NAME), "rb") as fh:
             wanted = fh.read()
-    if read(inside + controls.ARCHIVE_NAME) != wanted:
-        refuse(f"its harnesslib/{controls.ARCHIVE_NAME} is not what a pack of the controls gives now. An earlier build's "
-               "copy was used, or the controls changed while this one ran. Remove build/ and build again, without --skip-build")
+    if archive != wanted:
+        return (f"its harnesslib/{controls.ARCHIVE_NAME} is not what a pack of the controls gives now. An earlier build's "
+                "copy was used (a staging folder it left, or --skip-build), or the controls changed while this one ran. "
+                "Remove build/ and build again, without --skip-build")
+    return None
+
+
+def check_package(what: str, path: str, contents: Callable[[str], Tuple[List[str], bytes]], top: str) -> None:
+    """Hold a finished wheel or source distribution against the sources; remove it and stop if it
+    differs, and remove it too if the question cannot be answered (git that will not start, a
+    package that cannot be read): a package nobody could check is not left for somebody to install."""
+    try:
+        why = differs(what, *contents(path), top)
+    except BaseException:
+        if os.path.lexists(path):
+            os.unlink(path)
+        raise
+    if why:
+        os.unlink(path)
+        stop(f"the {what} that was built is not what the sources give, and was removed: {why}")
+
+
+def in_wheel(path: str) -> Tuple[List[str], bytes]:
+    with zipfile.ZipFile(path) as zf:
+        names = zf.namelist()
+        member = "harnesslib/" + controls.ARCHIVE_NAME
+        return names, zf.read(member) if names.count(member) == 1 else b""  # twice in one zip: which one is installed is the reader's choice
+
+
+def in_sdist(top: str) -> Callable[[str], Tuple[List[str], bytes]]:
+    def contents(path: str) -> Tuple[List[str], bytes]:
+        with tarfile.open(path, "r:gz") as tar:
+            names = [m.name for m in tar.getmembers() if not m.isdir()]
+            member = top + "harnesslib/" + controls.ARCHIVE_NAME
+            return names, tar.extractfile(member).read() if names.count(member) == 1 else b""
+    return contents
+
+
+class Checked(Distribution):
+    """Refuses the commands that make or install a package by a road that does not end in
+    check_package, under whatever name they are run: an alias is resolved before this is asked."""
+    building_a_wheel = False
+
+    def run_command(self, command: str) -> None:
+        if command in UNCHECKED and not (self.building_a_wheel and command in ("install", "install_lib")):
+            stop(f"`{command}` makes or installs a package this build cannot check. Build a wheel or a source "
+                 "distribution (`python -m build`, `pip wheel .`), or install with pip")
+        super().run_command(command)
 
 
 class BuildPy(build_py):
@@ -164,39 +226,46 @@ class BuildPy(build_py):
             pack(os.path.join(self.build_lib, "harnesslib"))
 
 
+def not_ours(folder: str, what: str) -> None:
+    """Stops if a folder this build would stage a package in is there already. Setuptools copies into
+    it without clearing it and removes it afterwards, so what it holds would ship, and then be lost."""
+    if os.path.lexists(folder) and (os.path.islink(folder) or not os.path.isdir(folder) or os.listdir(folder)):
+        stop(f"the folder the {what} is put together in, {os.path.relpath(folder, HERE)}, is there already and is not empty. "
+             "If an earlier build left it, remove it (for a wheel, `rm -r build`); this build removes no folder it did not make")
+
+
 class BdistWheel(bdist_wheel):
     def run(self) -> None:
-        if os.path.isdir(self.bdist_dir):  # an earlier build's staging folder: its files would be taken for this build's
-            shutil.rmtree(self.bdist_dir)
-        super().run()
-        made = [f for command, _, f in getattr(self.distribution, "dist_files", []) if command == "bdist_wheel"]
+        not_ours(self.bdist_dir, "wheel")
+        before = len(getattr(self.distribution, "dist_files", []))
+        self.distribution.building_a_wheel = True  # a wheel is staged by `install` into a folder of its own
+        try:
+            super().run()
+        finally:
+            self.distribution.building_a_wheel = False
+        made = [f for command, _, f in self.distribution.dist_files[before:] if command == "bdist_wheel"]
         if not made:
             stop("a wheel was built and setuptools does not say where, so it cannot be checked")
-        with zipfile.ZipFile(made[-1]) as zf:
-            names, members = zf.namelist(), {n: zf.read(n) for n in zf.namelist() if n.startswith("harnesslib/" + controls.ARCHIVE_NAME)}
-        check_package("wheel", made[-1], names, lambda n: members.get(n, b""), "")
+        for wheel in made:
+            check_package("wheel", wheel, in_wheel, "")
 
 
 class SDist(sdist):
+    def run(self) -> None:
+        if list(self.formats) != ["gztar"]:
+            stop(f"a source distribution is made as .tar.gz only (asked for: {', '.join(self.formats)}); "
+                 "that is the one form this build can check")
+        super().run()
+
     def make_release_tree(self, base_dir: str, files: list) -> None:
-        if os.path.isdir(base_dir):  # an earlier build's staging folder, as above
-            shutil.rmtree(base_dir)
+        not_ours(base_dir, "source distribution")
         super().make_release_tree(base_dir, files)
         pack(os.path.join(base_dir, "harnesslib"))
 
     def make_distribution(self) -> None:
         super().make_distribution()
-        top = self.distribution.get_fullname() + "/"
         for made in self.get_archive_files():
-            with tarfile.open(made) as tar:
-                names = [m.name for m in tar.getmembers() if not m.isdir()]
-                member = top + "harnesslib/" + controls.ARCHIVE_NAME
-                archive = tar.extractfile(member).read() if member in names else b""
-            check_package("source distribution", made, names, lambda n: archive, top)
+            check_package("source distribution", made, in_sdist(self.distribution.get_fullname() + "/"), self.distribution.get_fullname() + "/")
 
 
-if UNCHECKED.intersection(sys.argv[1:]):
-    stop(f"`{sorted(UNCHECKED.intersection(sys.argv[1:]))[0]}` makes or installs a package this build cannot check. "
-         "Build a wheel or a source distribution (`python -m build`, `pip wheel .`), or install with pip")
-
-setup(cmdclass={"build_py": BuildPy, "bdist_wheel": BdistWheel, "sdist": SDist})
+setup(distclass=Checked, cmdclass={"build_py": BuildPy, "bdist_wheel": BdistWheel, "sdist": SDist})

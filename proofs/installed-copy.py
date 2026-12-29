@@ -23,17 +23,24 @@ tree, a source distribution, and a wheel from that source distribution. The chec
   in there and the sources are no clone, when
   fixtures/ cannot be packed, and when the archive that came with the sources is damaged or missing, though
   an earlier build left one;
-- a build from a clone checks the wheel or source distribution it has made: it stops when that carries an
-  earlier build's archive (setuptools told to skip the build step, or to build into another folder) or a
-  module git does not track, and for a command whose package it cannot check; a linked worktree and a
-  clone git tracks no controls in are clones; a leftover git tracks is a leftover; and after a kept
-  staging folder with a newer-dated archive and a killed build's leavings, the next wheel carries the
-  fresh archive and nothing of theirs.
+- a build from a clone checks the wheel or source distribution it has made: it stops, and leaves no
+  package, when that carries an earlier build's archive (setuptools told to skip the build step, or to
+  build into another folder; one byte changed is enough), a second archive that pip would install over
+  the first, a module git does not track, or part of fixtures/ in a source distribution; when git cannot
+  be started for that last check; for a source distribution in another form than .tar.gz; and for a
+  command whose package it cannot check, under an alias too;
+- a build removes no folder it did not make: over a folder it would put a package together in that
+  holds a file already, its own from an earlier build or somebody's, it stops and the file stays;
+- a linked worktree and a clone git tracks no controls in are clones; a leftover git tracks is a
+  leftover; after a killed build's half-written archives the next wheel carries the fresh one and none
+  of them; and an index or a repository named in the environment does not change what the build asks
+  git about.
 
 It does not start on a checkout whose own build would stop for what git says of fixtures/. Its own
-git commands run only in the copies it makes: git's variables that name a repository or carry
-settings are dropped from the environment, hooks and git's own upkeep are off, and each command that
-can change a repository first asks git which one it is in. It asks git what belongs in fixtures/
+git commands run only in the copies it makes: every variable of git's is dropped from the
+environment, the person's and the machine's git settings are left out, a repository is made from no
+template and must keep its history in its own folder, hooks and git's own upkeep are off, and each
+command that can change a repository first asks git which one it is in. It asks git what belongs in fixtures/
 through the function the build asks with.
 
 Needs the network once, to fetch setuptools into the build environment; the install itself is
@@ -87,8 +94,9 @@ QUIET_GIT = ("-c", "core.hooksPath=" + os.devnull, "-c", "maintenance.auto=false
 def clean_env(**more: str) -> dict:
     """The caller's environment without what would send Python or git elsewhere, or hand git settings (a hooks
     folder, a folder to trust); `more` is set after that."""
-    dropped = ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV") + controls.GIT_SAYS_WHERE
-    return dict({k: v for k, v in os.environ.items() if k not in dropped and not k.startswith("GIT_CONFIG")}, **more)
+    dropped = ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV")  # and all of git's: where a repository is, its settings, its template
+    kept = {k: v for k, v in os.environ.items() if k not in dropped and not k.startswith("GIT_")}
+    return dict(kept, **{"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", **more})  # nor the person's own settings: a template, a hooks folder
 
 
 def run(argv: list, cwd: str, **env: str) -> subprocess.CompletedProcess:
@@ -106,8 +114,11 @@ def must(argv: list, cwd: str) -> str:
 
 def git_new(folder: str) -> None:
     """Make the folder a repository of the proof's own. Where it lands is the folder: nothing in the environment says otherwise."""
-    must(["git", *QUIET_GIT, "init", "-q"], folder)
-    git_in(folder, "rev-parse", "--git-dir")
+    must(["git", *QUIET_GIT, "init", "-q", "--template="], folder)  # no template: one can send the new repository's objects elsewhere
+    common = os.path.realpath(os.path.join(folder, git_in(folder, "rev-parse", "--git-common-dir").strip()))
+    if common != os.path.realpath(os.path.join(folder, ".git")):
+        print(f"ERROR installed-copy: the repository made in {os.path.basename(folder)}/ keeps its history elsewhere; nothing was committed")
+        sys.exit(3)
 
 
 def git_in(folder: str, *argv: str) -> str:
@@ -148,18 +159,19 @@ def refused_build(builder: str, source: str, out: str, why: str, label: str, **e
          f"{label}: the build stops: {line[:170]}")
 
 
-def refused_setup(builder: str, source: str, out: str, argv: list, why: str, label: str) -> None:
+def refused_setup(builder: str, source: str, out: str, argv: list, why: str, label: str, **env: str) -> None:
     """A build started through setup.py's own commands must stop, saying why, and leave no package."""
     os.makedirs(out)
-    p = run([builder, "setup.py", "-q", *argv], source)
+    p = run([builder, "setup.py", "-q", *argv], source, **env)
     said = p.stderr.decode("utf-8", "replace")
     line = next((x for x in said.splitlines() if x.startswith("ERROR build:")), "no ERROR line")
     step(p.returncode != 0 and why in line and "Traceback" not in said and not os.listdir(out),
          f"{label}: the build stops: {line[:170]}")
 
 
-def finished_packages(tmp: str, builder: str, whole: str, archive_name: str) -> None:
-    """What the build checks last is the package itself: the roads on which the packing on the way is not what ships."""
+def finished_packages(tmp: str, builder: str, whole: str, archive_name: str, no_git: str) -> None:
+    """What the build checks last is the package itself: the roads on which the packing on the way is not what ships,
+    and the folders of somebody's that a build must not empty."""
     def copy(name: str) -> str:
         made = shutil.copytree(whole, os.path.join(tmp, name), symlinks=True)
         git_in(made, "update-index", "-q", "--refresh")
@@ -173,53 +185,116 @@ def finished_packages(tmp: str, builder: str, whole: str, archive_name: str) -> 
     def out(name: str) -> str:
         return os.path.join(tmp, "out-" + name)
 
+    def put(path: str, data: bytes) -> str:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as fh:
+            fh.write(data)
+        return path
+
+    with open(os.path.join(whole, "pyproject.toml"), encoding="utf-8") as fh:
+        project = fh.read()
+    full_name = "-".join(re.search(rf'^{key} = "([^"]+)"', project, re.M).group(1) for key in ("name", "version"))
+    os.makedirs(os.path.join(tmp, "fresh-archive"))
+    controls.build(os.path.join(whole, "fixtures"), os.path.join(tmp, "fresh-archive", archive_name))
+    with open(os.path.join(tmp, "fresh-archive", archive_name), "rb") as fh:
+        fresh = fh.read()
+    not_fresh = "is not what a pack of the controls gives now"
+
     # Told to skip the build step, setuptools makes the wheel from what an earlier build left in build/lib.
-    skipped = copy("skipped")
-    old_archive(os.path.join(skipped, "build", "lib", "harnesslib"))
-    refused_setup(builder, skipped, out("skipped"), ["bdist_wheel", "--skip-build", "--dist-dir", out("skipped")],
-                  "is not what a pack of the controls gives now", "a wheel made with --skip-build from an earlier build's archive")
+    for name, more, label in (("skipped", [], "a wheel made with --skip-build from an earlier build's archive"),
+                              ("skipped-kept", ["--keep-temp"], "the same, told to keep its staging folder")):
+        tree = copy(name)
+        old_archive(os.path.join(tree, "build", "lib", "harnesslib"))
+        refused_setup(builder, tree, out(name), ["bdist_wheel", "--skip-build", *more, "--dist-dir", out(name)], not_fresh, label)
+    # The same where git cannot be started for the last check: a wheel nobody could check does not stay either.
+    unasked = copy("unasked")
+    old_archive(os.path.join(unasked, "build", "lib", "harnesslib"))
+    refused_setup(builder, unasked, out("unasked"), ["bdist_wheel", "--skip-build", "--dist-dir", out("unasked")],
+                  "git cannot be started", "a wheel made with --skip-build, and no git to ask at the last check", PATH=no_git)
+    # An archive of the right length with one byte changed: the comparison is of the bytes.
+    close = bytearray(fresh)
+    close[len(close) // 2] ^= 1
+    nearly = copy("nearly")
+    put(os.path.join(nearly, "build", "lib", "harnesslib", archive_name), bytes(close))
+    refused_setup(builder, nearly, out("nearly"), ["bdist_wheel", "--skip-build", "--dist-dir", out("nearly")],
+                  not_fresh, "a wheel whose archive has the right length and one byte changed")
     # Told to build into another folder, it packs there and makes the wheel from build/lib all the same.
     elsewhere = copy("elsewhere")
     old_archive(os.path.join(elsewhere, "build", "lib", "harnesslib"))
     refused_setup(builder, elsewhere, out("elsewhere"),
                   ["build_py", "--build-lib", os.path.join(tmp, "other-lib"), "bdist_wheel", "--dist-dir", out("elsewhere")],
-                  "is not what a pack of the controls gives now", "a wheel made from build/lib after the packing went to another folder")
+                  not_fresh, "a wheel made from build/lib after the packing went to another folder")
+    # A second archive where pip unpacks a wheel's data over the package: the checked one would be overwritten on install.
+    shadow = copy("shadow")
+    old_archive(os.path.join(shadow, "build", "lib", full_name + ".data", "purelib", "harnesslib"))
+    refused_setup(builder, shadow, out("shadow"), ["bdist_wheel", "--dist-dir", out("shadow")],
+                  "neither in harnesslib/ nor its metadata", "a wheel with a second archive that pip would install over the first")
     # A file in the package's folder that git does not track would ship beside the modules.
     stray = copy("stray")
-    with open(os.path.join(stray, "harnesslib", "stray.py"), "wb") as fh:
-        fh.write(b"x = 1\n")
+    put(os.path.join(stray, "harnesslib", "stray.py"), b"x = 1\n")
     refused_build(builder, stray, out("stray-wheel"), "are not in git: 'harnesslib/stray.py'", "a wheel with a module git does not track")
     refused_setup(builder, stray, out("stray-sdist"), ["sdist", "--dist-dir", out("stray-sdist")],
                   "are not in git: 'harnesslib/stray.py'", "a source distribution with a module git does not track")
-    # Commands that make or install a package by a road that is not checked.
-    refused_setup(builder, copy("unchecked"), out("unchecked"), ["bdist_egg", "--dist-dir", out("unchecked")],
-                  "this build cannot check", "a command whose package cannot be checked")
-    # What earlier builds leave where setuptools stages a wheel and where a killed build was packing: a newer-dated
-    # archive setuptools would not copy over, and a half-written one. The next ordinary build ships neither.
+    # A source distribution told to carry part of fixtures/: a wheel built from it would pack that part, with no git to ask.
+    named = copy("named")
+    put(os.path.join(named, "MANIFEST.in"), b"recursive-include fixtures/module *.json\n")
+    git_in(named, "add", "MANIFEST.in")
+    refused_setup(builder, named, out("named"), ["sdist", "--dist-dir", out("named")],
+                  "from fixtures/, which it must not carry", "a source distribution told to carry part of fixtures/")
+    # A source distribution in a form the last check does not read.
+    forms = copy("forms")
+    for asked in ("zip", "gztar,zip"):
+        refused_setup(builder, forms, out("forms-" + asked.replace(",", "-")),
+                      ["sdist", "--formats=" + asked, "--dist-dir", out("forms-" + asked.replace(",", "-"))],
+                      "is made as .tar.gz only", f"a source distribution asked for as {asked}")
+    # Commands that make or install a package by a road that is not checked, and one of them under another name.
+    unchecked = copy("unchecked")
+    for command in ("bdist", "bdist_dumb", "bdist_egg", "bdist_rpm", "install", "install_lib"):
+        refused_setup(builder, unchecked, out("unchecked-" + command), [command],
+                      f"`{command}` makes or installs a package this build cannot check", f"the command {command}")
+    put(os.path.join(unchecked, "setup.cfg"), b"[aliases]\nlegacy = bdist_egg\n")
+    old_archive(os.path.join(unchecked, "build", "lib", "harnesslib"))
+    refused_setup(builder, unchecked, out("alias"), ["legacy", "--skip-build", "--dist-dir", out("alias")],
+                  "`bdist_egg` makes or installs a package this build cannot check", "bdist_egg under another name, from an alias")
+    # Folders a build is told to stage in, or finds from an earlier build. Setuptools copies into them without clearing
+    # them and removes them afterwards, so the build stops before it: a person's file there neither ships nor is lost.
+    theirs = copy("theirs")
+    note = put(os.path.join(theirs, "notes", "valuable"), b"not the build's")
+    refused_setup(builder, theirs, out("theirs"), ["bdist_wheel", "--bdist-dir", "notes", "--dist-dir", out("theirs")],
+                  "is there already and is not empty", "a wheel told to stage in a folder that holds somebody's file")
+    kept_note = put(os.path.join(theirs, full_name, "valuable"), b"not the build's")
+    refused_setup(builder, theirs, out("theirs-sdist"), ["sdist", "--dist-dir", out("theirs-sdist")],
+                  "is there already and is not empty", "a source distribution whose staging folder holds somebody's file")
+    step(os.path.isfile(note) and os.path.isfile(kept_note), "and both files are still there")
     kept = copy("kept")
     os.makedirs(out("kept-first"))
     must([builder, "setup.py", "-q", "bdist_wheel", "--keep-temp", "--dist-dir", out("kept-first")], kept)
     staged = glob.glob(os.path.join(kept, "build", "bdist.*", "wheel", "harnesslib", archive_name))
     step(len(staged) == 1, f"a build told to keep its staging folder leaves {len(staged)} staged archive(s)")
-    if staged:
-        os.unlink(staged[0])
-        old = old_archive(os.path.join(tmp, "old-archive"))
-        shutil.copyfile(old, staged[0])
-        ahead = time.time() + 3600
-        os.utime(staged[0], (ahead, ahead))
-    for folder in (os.path.join(kept, "build", "lib", "harnesslib"), os.path.join(kept, "harnesslib")):
-        with open(os.path.join(folder, ".controls-killed"), "wb") as fh:
-            fh.write(b"what a killed build was writing")
-    os.makedirs(out("kept"))
-    wheel = os.path.join(out("kept"), must([builder, "-c", HOOK, "build_wheel", out("kept")], kept).split()[-1])
-    fresh = os.path.join(tmp, "fresh-archive")
-    os.makedirs(fresh)
-    controls.build(os.path.join(whole, "fixtures"), os.path.join(fresh, archive_name))
-    with zipfile.ZipFile(wheel) as zf, open(os.path.join(fresh, archive_name), "rb") as fh:
-        names = [n for n in zf.namelist() if n.startswith("harnesslib/")]
-        step(zf.read("harnesslib/" + archive_name) == fh.read() and not any(".controls-" in n for n in names),
-             "after a kept staging folder with a newer-dated old archive, and a killed build's leavings: the next wheel carries "
-             "the fresh archive and nothing of theirs")
+    refused_build(builder, kept, out("kept"), "is there already and is not empty", "the next build, over that staging folder")
+    # What a build that was killed while it packed leaves in build/lib: the next build ships none of it.
+    killed = copy("killed")
+    for name in (".controls-one", ".controls-two"):
+        put(os.path.join(killed, "build", "lib", "harnesslib", name), b"what a killed build was writing")
+    os.makedirs(out("killed"))
+    built = run([builder, "-c", HOOK, "build_wheel", out("killed")], killed).returncode == 0
+    wheels = glob.glob(os.path.join(out("killed"), "*.whl"))
+    if built and len(wheels) == 1:
+        with zipfile.ZipFile(wheels[0]) as zf:
+            built = zf.read("harnesslib/" + archive_name) == fresh and not any(".controls-" in n for n in zf.namelist())
+    step(built and len(wheels) == 1,
+         "after a killed build's two half-written archives: the next wheel carries the fresh archive and neither of them")
+    # The caller's environment says where git should look. The build asks about its own folder all the same.
+    astray = copy("astray")
+    put(os.path.join(astray, "fixtures", "module", "stray.txt"), b"x")
+    other = shutil.copytree(astray, os.path.join(tmp, "other"), symlinks=True)
+    git_in(other, "update-index", "-q", "--refresh")
+    git_in(other, "add", "fixtures/module/stray.txt")
+    shutil.copyfile(os.path.join(other, ".git", "index"), os.path.join(tmp, "other-index"))
+    refused_build(builder, astray, out("astray-index"), "not in git", "an index named in the environment, which tracks a stray file",
+                  GIT_INDEX_FILE=os.path.join(tmp, "other-index"))
+    refused_build(builder, astray, out("astray-dir"), "not in git", "a repository named in the environment, which tracks a stray file",
+                  GIT_DIR=os.path.join(other, ".git"))
 
 
 def bad_builds(tmp: str, builder: str, tree: str, unpacked: str, archive_name: str) -> None:
@@ -281,7 +356,7 @@ def bad_builds(tmp: str, builder: str, tree: str, unpacked: str, archive_name: s
         fh.write(b"x")
     git_in(forced, "add", "-f", "fixtures/module/.DS_Store")
     refused_build(builder, forced, os.path.join(tmp, "out-forced"), "leftover", "a leftover git tracks")
-    finished_packages(tmp, builder, whole, archive_name)
+    finished_packages(tmp, builder, whole, archive_name, no_git)
     with open(os.path.join(clone, ".gitignore"), "a", encoding="utf-8") as fh:
         fh.write("\n.DS_Store\n")
     with open(os.path.join(clone, "fixtures", "module", ".DS_Store"), "wb") as fh:
@@ -309,6 +384,12 @@ def bad_builds(tmp: str, builder: str, tree: str, unpacked: str, archive_name: s
     os.mkdir(os.path.join(hollow, "fixtures"))
     refused_build(builder, hollow, os.path.join(tmp, "out-hollow"), "holds no controls", "an empty fixtures/")
 
+    # Sources with both: a source distribution carries the archive, a copy of the repository the folder, and with no
+    # git to ask nothing says which of the two holds the controls.
+    both = copy(unpacked, "both")
+    shutil.copytree(os.path.join(tree, "fixtures", "module"), os.path.join(both, "fixtures", "module"), symlinks=True)
+    refused_build(builder, both, os.path.join(tmp, "out-both"), "both a fixtures/ folder and a harnesslib/controls.zip",
+                  "an unpacked source distribution with a fixtures/ folder beside its archive")
     damaged = copy(unpacked, "damaged")
     with open(os.path.join(damaged, "harnesslib", archive_name), "r+b") as fh:
         fh.truncate(100_000)
