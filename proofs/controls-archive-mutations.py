@@ -165,17 +165,17 @@ MUTATIONS = {
     "what the list does not name is not looked for": (
         "    return sorted(there - wanted), ", "    return [], ",
         {N + "listed-extra-file", N + "listed-extra-link", N + "listed-both-ways", N + "listed-when-packing", N + "listed-other-composition",
-         N + "listed-space-after-name"}),
+         N + "listed-space-after-name", N + "listed-space-before-name"}),
     "what the folder lacks is not looked for": (
         ", sorted(wanted - there)", ", []",
         {N + "listed-missing-file", N + "listed-missing-folder", N + "listed-both-ways", N + "listed-when-packing-missing",
-         N + "listed-other-composition", N + "listed-space-after-name"}),
+         N + "listed-other-composition", N + "listed-space-after-name", N + "listed-space-before-name"}),
     "only the first path the list does not name is told": (
         "    return sorted(there - wanted), ", "    return sorted(there - wanted)[:1], ", {N + "listed-both-ways"}),
     "as many paths as the list has is taken for agreement": (
         "    return sorted(there - wanted), ",
         "    if len(there) == len(wanted):\n        return [], []\n    return sorted(there - wanted), ",
-        {N + "listed-both-ways", N + "listed-other-composition", N + "listed-space-after-name"}),
+        {N + "listed-both-ways", N + "listed-other-composition", N + "listed-space-after-name", N + "listed-space-before-name"}),
     "names are compared as composed, not as they are spelt": (
         "    there, wanted = set(paths), set(listed)",
         '    there, wanted = ({unicodedata.normalize("NFC", p) for p in x} for x in (paths, listed))',
@@ -195,7 +195,10 @@ MUTATIONS = {
         {P + "listed-one-use"}),
     "names lose the spaces around them": (
         "    there, wanted = set(paths), set(listed)", "    there, wanted = {p.strip() for p in paths}, {p.strip() for p in listed}",
-        {N + "listed-space-after-name"}),
+        {N + "listed-space-after-name", N + "listed-space-before-name"}),
+    "names lose the spaces in front of them": (
+        "    there, wanted = set(paths), set(listed)", "    there, wanted = {p.lstrip() for p in paths}, {p.lstrip() for p in listed}",
+        {N + "listed-space-before-name"}),
     "another composition is not told of": (
         '+ (f"; {alike} of them differ from a listed name only in how a letter is composed" if alike else ""))', ')',
         {N + "listed-other-composition"}),
