@@ -38,6 +38,13 @@ tree, a source distribution, and a wheel from that source distribution. The chec
   outside the package in a wheel, the build stops and the output folder is as it was, an earlier
   package in it included; over a symbolic or a hard link at the package's name the package is put
   there whole and the file the link led to is as it was;
+- a build makes one package a run, and trusts setup.py and pyproject.toml and nothing else: two
+  commands in one run stop it; the metadata alone, as a frontend asks for it, is made in the
+  build's own folder and put in the folder named, where nothing is replaced; a project metadata
+  folder that is a link, or holds a link, a hard link or a file setuptools does not write, stops
+  the build before setuptools writes there; a wheel's metadata folder holds the files setuptools
+  writes and no other; and a pyproject.toml that adds files installed outside the package, a second
+  package, package data outside the package or another command class stops it;
 - the last check itself, asked about a wheel and a source distribution changed in one thing each
   (the archive twice, one byte of it changed, an earlier one, none; a module gone; a stray module;
   another metadata folder; a second archive in a wheel's data; a control or an untracked file in a
@@ -290,6 +297,9 @@ def finished_packages(tmp: str, builder: str, whole: str, archive_name: str) -> 
     put(os.path.join(roads, "notes", "valuable"), b"not the build's")
     put(os.path.join(roads, "notes", f"{full_name}-py{sys.version_info[0]}.{sys.version_info[1]}.egg-info", "valuable"), b"not the build's")
     put(os.path.join(roads, "stage", "valuable"), b"not the build's")
+    for folder in (dist_info, egg_info + ".__bkp__"):  # the names setuptools clears where it makes the metadata alone
+        put(os.path.join(roads, folder, "valuable"), b"not the build's")
+        put(os.path.join(roads, "notes", folder, "valuable"), b"not the build's")
     old_archive(os.path.join(roads, "build", "lib", "harnesslib"))
     before = beside(roads)
     takes_no = "this build does not take `"
@@ -308,8 +318,12 @@ def finished_packages(tmp: str, builder: str, whole: str, archive_name: str) -> 
             (["sdist", "--keep-temp"], takes_no + "keep_temp", "a source distribution told to keep its staging folder"),
             (["egg_info", "--egg-base", "notes"], takes_no + "egg_base", "the metadata folder sent to somebody's folder"),
             (["egg_info", "--tag-build", "x"], takes_no + "tag_build = x", "a version tag other than a source distribution's own"),
-            (["editable_wheel", "--mode", "strict"], takes_no + "mode", "an editable install in the mode that clears a folder under build/"))):
-        argv = argv if "OUT" in argv or "egg_info" in argv else [*argv, "--dist-dir", "OUT"]
+            (["editable_wheel", "--mode", "strict"], takes_no + "mode", "an editable install in the mode that clears a folder under build/"),
+            (["dist_info", "--keep-egg-info"], "takes the folder to put the metadata in", "the metadata alone, with no folder named for it"),
+            (["dist_info", "--output-dir", "notes", "--keep-egg-info"], "already, and nothing there is replaced",
+             "the metadata alone, for a folder that holds folders of those names"),
+            (["bdist_wheel", "--dist-dir", "OUT", "sdist", "--dist-dir", "OUT"], "one command at a time", "a wheel and a source distribution in one run"))):
+        argv = argv if "OUT" in argv or "egg_info" in argv or "dist_info" in argv else [*argv, "--dist-dir", "OUT"]
         refused_setup(builder, roads, out(f"road-{n}"), [out(f"road-{n}") if arg == "OUT" else arg for arg in argv], why, label)
     for command in ("bdist", "bdist_dumb", "bdist_egg", "bdist_rpm", "install", "install_lib", "build", "build_py"):
         refused_setup(builder, roads, out("command-" + command), [command],
@@ -358,6 +372,15 @@ def finished_packages(tmp: str, builder: str, whole: str, archive_name: str) -> 
     step(beside(littered) == before and set(os.listdir(littered)) - top_before <= {egg_info},
          f"and the project is as it was, but for {egg_info}/: no build/, staging or output folder was made or changed in it")
     step(not os.listdir(scratch), "and nothing of the two builds is left in the temporary folder")
+    asked = os.path.join(tmp, "metadata-asked")
+    os.mkdir(asked)
+    first = run([builder, "-c", HOOK, "prepare_metadata_for_build_wheel", asked], littered, TMPDIR=scratch)
+    step(first.returncode == 0 and os.path.isfile(os.path.join(asked, dist_info, "METADATA")) and beside(littered) == before
+         and not os.listdir(scratch), "the metadata alone, as a frontend asks for it, is put in the folder it names, and the project is as it was")
+    metadata = tree_of(asked)
+    again = run([builder, "-c", HOOK, "prepare_metadata_for_build_wheel", asked], littered)
+    step(again.returncode != 0 and "nothing there is replaced" in again.stderr.decode("utf-8", "replace") and tree_of(asked) == metadata,
+         "asked for a second time into the same folder, it stops and what is there stays")
 
     # 3. The package is checked where it was built, and put in the output folder afterwards.
     stray = copy("stray")
@@ -375,7 +398,7 @@ def finished_packages(tmp: str, builder: str, whole: str, archive_name: str) -> 
              "a source distribution told to carry part of fixtures/"),
             (b"graft other.egg-info\n", "other.egg-info", "are not in git, nor what setuptools writes: 'other.egg-info/notes.txt'",
              "a source distribution told to carry another project's metadata folder"),
-            (b"", egg_info, f"are not in git, nor what setuptools writes: '{egg_info}/notes.txt'",
+            (b"", egg_info, "holds 'notes.txt', which is not a plain file that setuptools writes there",
              "a note in the project's own metadata folder, which setuptools carries whole"))):
         named = copy(f"named-{n}")  # one each: setuptools reads the file list an earlier build wrote back in
         if manifest:
@@ -384,9 +407,56 @@ def finished_packages(tmp: str, builder: str, whole: str, archive_name: str) -> 
         if note:
             put(os.path.join(named, note, "notes.txt"), b"not the build's")
         refused_setup(builder, named, out(f"named-{n}"), ["sdist", "--dist-dir", out(f"named-{n}")], why, label)
-    data = copy("data")
-    put(os.path.join(data, "pyproject.toml"), project.encode() + b'\n[tool.setuptools.data-files]\n"share/notes" = ["README.md"]\n')
-    refused_build(builder, data, out("data"), f"neither in harnesslib/ nor in {dist_info}/", "a wheel told to carry a file outside the package")
+    step(os.path.isfile(os.path.join(named, egg_info, "notes.txt")), "and the note stays")
+    refused_build(builder, named, out("named-wheel"), "holds 'notes.txt', which is not a plain file that setuptools writes there",
+                  "the same note, and a wheel")
+    # Setuptools writes into that folder through whatever links lie there.
+    elsewhere, mine = os.path.join(tmp, "elsewhere"), put(os.path.join(tmp, "mine", "text"), b"not the build's")
+    os.mkdir(elsewhere)
+    os.link(mine, os.path.join(elsewhere, "entry_points.txt"))
+    linked = copy("linked-metadata")
+    os.symlink(elsewhere, os.path.join(linked, egg_info))
+    refused_build(builder, linked, out("metadata-link"), "is a link, or no folder", "the project's metadata folder as a link to a folder elsewhere")
+    os.unlink(os.path.join(linked, egg_info))
+    os.mkdir(os.path.join(linked, egg_info))
+    os.link(mine, os.path.join(linked, egg_info, "entry_points.txt"))
+    refused_build(builder, linked, out("metadata-hard-link"), "holds 'entry_points.txt', which is not a plain file",
+                  "a file in the project's metadata folder that is a hard link to a file elsewhere")
+    os.unlink(os.path.join(linked, egg_info, "entry_points.txt"))
+    alone = put(os.path.join(tmp, "alone", "text"), b"not the build's")  # a file with one name: the count of names does not give it away
+    os.symlink(alone, os.path.join(linked, egg_info, "entry_points.txt"))
+    refused_build(builder, linked, out("metadata-file-link"), "holds 'entry_points.txt', which is not a plain file",
+                  "a file in the project's metadata folder that is a symbolic link to a file elsewhere")
+    step(tree_of(elsewhere) == {"entry_points.txt": b"not the build's"} and tree_of(os.path.dirname(mine)) == {"text": b"not the build's"}
+         and tree_of(os.path.dirname(alone)) == {"text": b"not the build's"}, "and the folder and the files the links led to are as they were")
+    # What a wheel's metadata folder may hold: a file beside the sources that setuptools takes for a licence, and
+    # what lies in a folder of prepared metadata.
+    licence = copy("licence")
+    put(os.path.join(licence, "NOTICE-private"), b"not the build's")
+    refused_build(builder, licence, out("licence"), f"nor what setuptools writes in {dist_info}/: '{dist_info}/licenses/NOTICE-private'",
+                  "a file git does not track that setuptools takes for a licence")
+    os.unlink(os.path.join(licence, "NOTICE-private"))
+    put(os.path.join(tmp, "prepared", "mine"), b"not the build's")
+    refused_setup(builder, licence, out("prepared"), ["bdist_wheel", "--dist-info-dir", os.path.join(tmp, "prepared"), "--dist-dir", out("prepared")],
+                  f"nor what setuptools writes in {dist_info}/: '{dist_info}/mine'", "prepared metadata that holds somebody's file and no METADATA")
+    # pyproject.toml is the build's own, and an edit to it is an edit to the build. What it could add that the
+    # last check does not look for is refused all the same.
+    for n, (added, why, label) in enumerate((
+            ('\n[tool.setuptools.data-files]\n"../../../../../../personal" = ["README.md"]\n', "pyproject.toml gives the package `data_files`",
+             "pyproject.toml with a file to install outside the package, at a place that climbs out of the staging folder"),
+            ('\n[tool.setuptools.cmdclass]\nbdist_wheel = "setuptools.command.bdist_wheel.bdist_wheel"\n', "is not this file's own",
+             "pyproject.toml naming another command class"))):
+        edited = copy(f"edited-{n}")
+        put(os.path.join(edited, "pyproject.toml"), project.encode() + added.encode())
+        refused_build(builder, edited, out(f"edited-{n}"), why, label)
+    for n, (old, new, why, label) in enumerate((
+            ('packages = ["harnesslib"]', 'packages = ["harnesslib", "proofs"]', "names other packages than harnesslib", "pyproject.toml naming a second package"),
+            ('    "controls.zip",\n', '    "controls.zip",\n    "../../../../../../personal/README.md",\n', "lists package data at '../../../../../../personal/README.md'",
+             "pyproject.toml listing package data at a place that climbs out of the staging folder"))):
+        widened = copy(f"widened-{n}")
+        step(project.count(old) == 1, f"(pyproject.toml has the line this case changes: {old.strip()})")
+        put(os.path.join(widened, "pyproject.toml"), project.replace(old, new).encode())
+        refused_build(builder, widened, out(f"widened-{n}"), why, label)
 
     # What lies in the output folder under the package's name is replaced, never written through: a link there
     # leads to a file of the person's.
@@ -397,7 +467,7 @@ def finished_packages(tmp: str, builder: str, whole: str, archive_name: str) -> 
         for kind, package in ((first, wheel_name), (second, sdist_name)):
             put(os.path.join(mine, package), b"not the build's")
             (os.symlink if kind == "symbolic" else os.link)(os.path.join(mine, package), os.path.join(folder, package))
-        ran = run([builder, "setup.py", "-q", "bdist_wheel", "--dist-dir", folder, "sdist", "--dist-dir", folder], plain).returncode == 0
+        ran = all(run([builder, "setup.py", "-q", command, "--dist-dir", folder], plain).returncode == 0 for command in ("bdist_wheel", "sdist"))
         made = [os.path.join(folder, package) for package in (wheel_name, sdist_name)]
         step(ran and sorted(os.listdir(folder)) == sorted([wheel_name, sdist_name])
              and all(not os.path.islink(p) and os.stat(p).st_nlink == 1 and carried(p) == fresh for p in made)
@@ -422,9 +492,11 @@ def finished_packages(tmp: str, builder: str, whole: str, archive_name: str) -> 
                 ("without the archive", {"drop": (member,)}, f"it has no {member}"),
                 ("without one module", {"drop": ("harnesslib/cli.py",)}, "it lacks 1 module(s) of harnesslib/: 'harnesslib/cli.py'"),
                 ("with a module git does not track", {"add": {"harnesslib/stray.py": b"x = 1\n"}}, "are not in git: 'harnesslib/stray.py'"),
-                ("with another project's metadata folder", {"add": {"other.dist-info/notes.txt": b"x"}}, "neither in harnesslib/ nor in"),
-                ("with a second archive where pip unpacks data over the package", {"add": {f"{full_name}.data/purelib/{member}": old}}, "neither in harnesslib/ nor in"),
-                ("with a module beside the package", {"add": {"stray.py": b"x = 1\n"}}, "neither in harnesslib/ nor in"))),
+                ("with another project's metadata folder", {"add": {"other.dist-info/notes.txt": b"x"}}, "neither in harnesslib/ nor what setuptools writes in"),
+                ("with a second archive where pip unpacks data over the package", {"add": {f"{full_name}.data/purelib/{member}": old}}, "neither in harnesslib/ nor what setuptools writes in"),
+                ("with a module beside the package", {"add": {"stray.py": b"x = 1\n"}}, "neither in harnesslib/ nor what setuptools writes in"),
+                ("with somebody's file in its metadata folder", {"add": {f"{dist_info}/mine": b"x"}}, f"nor what setuptools writes in {dist_info}/: '{dist_info}/mine'"),
+                ("without its METADATA", {"drop": (f"{dist_info}/METADATA",)}, f"it has no {dist_info}/METADATA"))),
             (good_sdist, "source distribution", top, egg_info, (
                 ("as it was built", {}, "the same"),
                 ("with the archive in it twice", {"twice": top + member}, not_fresh),

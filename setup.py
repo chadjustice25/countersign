@@ -13,14 +13,21 @@ is made. So the finished wheel or source distribution is opened again and held a
 holds nothing else that would be installed or built from.
 
 A build writes in three places: a folder it makes for itself and removes, the project's own
-`countersign.egg-info/` (as setuptools does), and the output folder, where the checked package is
-put under its name in one step. To keep that true it takes the commands and options a build
-frontend gives (`TAKEN`) and refuses every other one, from the command line or a configuration
-file: each of them is a road to staging in, building from or installing into a folder that is the
-person's. Everything else is in pyproject.toml.
+`countersign.egg-info/` (as setuptools does, and only while that is a plain folder of the files
+setuptools writes there), and the folder a frontend names, where the checked package or the
+metadata is put in one step and nothing else is replaced. To keep that true it runs one command at
+a time, takes the commands and options a build frontend gives (`TAKEN`) and refuses every other
+one, from the command line or a configuration file: each of them is a road to staging in, building
+from or installing into a folder that is the person's.
+
+This file and pyproject.toml are the build's own instructions, and an edit to either is an edit to
+the build. What pyproject.toml could add that the checks here do not look for (files installed
+outside the package, another command class) is refused all the same (`Checked.as_this_file_knows_it`).
+Everything else is in pyproject.toml.
 """
 import contextlib
 import os
+import pathlib
 import shutil
 import sys
 import tarfile
@@ -30,6 +37,7 @@ from typing import Callable, List, Optional, Tuple
 
 from setuptools import Distribution, setup
 from setuptools.command.build_py import build_py
+from setuptools.command.dist_info import dist_info
 from setuptools.command.sdist import sdist
 
 from setuptools.command.bdist_wheel import bdist_wheel  # setuptools 70.1 on: pyproject.toml asks for it
@@ -53,6 +61,8 @@ TAKEN = {
 }
 # What setuptools writes in the project's .egg-info folder; a source distribution may carry these and no other file from there.
 EGG_INFO = {"PKG-INFO", "SOURCES.txt", "dependency_links.txt", "entry_points.txt", "requires.txt", "top_level.txt"}
+# What setuptools writes in a wheel's .dist-info folder (the licence at its top before setuptools 77, in licenses/ since).
+DIST_INFO = {"METADATA", "WHEEL", "RECORD", "entry_points.txt", "top_level.txt", "LICENSE", "licenses/LICENSE"}
 
 def stop(why: str) -> None:
     raise SystemExit(f"ERROR build: {why}")
@@ -156,9 +166,13 @@ def differs(what: str, names: List[str], archive: bytes, top: str, meta: str) ->
         return "it holds files outside its one top folder"
     rest = [n[len(top):] for n in names if not n.startswith(inside) and not n.endswith("/")]
     if what == "wheel":  # pip installs what lies in a wheel's .data folder over the package's own files
-        odd = [n for n in rest if not n.startswith(meta + "/")]
+        odd = [n for n in rest if not (n.startswith(meta + "/") and n[len(meta) + 1:] in DIST_INFO)]
         if odd:
-            return f"{len(odd)} file(s) in it are neither in harnesslib/ nor in {meta}/: {some(odd)}"
+            return (f"{len(odd)} file(s) in it are neither in harnesslib/ nor what setuptools writes in {meta}/: {some(odd)}. "
+                    "Setuptools takes a file beside the sources named like a licence (NOTICE*, COPYING*, AUTHORS*) for one: move such a file away")
+        for needed in ("METADATA", "WHEEL", "RECORD"):
+            if f"{meta}/{needed}" not in rest:
+                return f"it has no {meta}/{needed}, which a wheel must have"
     else:
         carried = [n for n in rest if n.startswith("fixtures/")]  # a wheel built from it packs a fixtures/ it finds, with no git to hold it against
         if carried:
@@ -256,6 +270,22 @@ def publish(what: str, made: str, folder: str) -> str:
     return final
 
 
+def metadata_folder_is_plain(folder: str) -> None:
+    """Stops unless the project's .egg-info folder is a folder of the files setuptools writes there and nothing
+    else. Setuptools writes into it on every build, through whatever links it finds, and ships what lies in it."""
+    if not os.path.lexists(folder):
+        return
+    why = "is a link, or no folder" if os.path.islink(folder) or not os.path.isdir(folder) else ""
+    for name in ([] if why else sorted(os.listdir(folder))):
+        full = os.path.join(folder, name)
+        if name not in EGG_INFO or os.path.islink(full) or not os.path.isfile(full) or os.stat(full).st_nlink != 1:
+            why = f"holds {name!r}, which is not a plain file that setuptools writes there"
+            break
+    if why:
+        stop(f"{os.path.relpath(folder, HERE)} {why}. Setuptools writes in that folder on every build and ships what "
+             "it finds there. Move it away; setuptools makes it anew")
+
+
 class Checked(Distribution):
     """Takes the commands and options a build frontend gives and refuses the rest, under whatever name
     they are asked for (an alias is resolved before this is asked) and wherever they are set (the
@@ -270,6 +300,9 @@ class Checked(Distribution):
             if command not in TAKEN:
                 stop(f"`{command}` is not a command this build takes. Build a wheel or a source distribution "
                      "(`python -m build`, `pip wheel .`), or install with pip")
+        if len(self.commands) != 1:  # a frontend asks for one; with two, the first package is out before the second is checked
+            stop(f"one command at a time (asked for: {', '.join(self.commands)}): the output folder is left as it was "
+                 "unless everything a run makes is what the sources give")
         for section, given in self.command_options.items():
             for option, (source, value) in (given.items() if section != "aliases" else ()):
                 allowed = TAKEN.get(section, {})
@@ -277,6 +310,8 @@ class Checked(Distribution):
                     stop(f"this build does not take `{option} = {value}` for `{section}` (from {source}). It takes an output "
                          "folder and nothing else: it works in a folder of its own, so that no other folder is staged in, "
                          "built from or cleared")
+        self.as_this_file_knows_it()
+        metadata_folder_is_plain(os.path.join(HERE, self.get_name().replace("-", "_") + ".egg-info"))
         self.own = tempfile.mkdtemp(prefix="countersign-build-")
         try:
             self.get_option_dict("build")["build_base"] = ("this build", os.path.join(self.own, "build"))  # a wheel is staged under it too
@@ -285,13 +320,29 @@ class Checked(Distribution):
             shutil.rmtree(self.own, ignore_errors=True)  # mkdtemp made it for this run; nothing in it is anybody's
             self.own = None
 
+    def as_this_file_knows_it(self) -> None:
+        """Stops if pyproject.toml gives the distribution anything the checks in this file do not look for: files
+        that are installed outside the package (their destination can climb out of the staging folder), a package
+        taken from another folder, a command class other than this file's."""
+        for name in ("py_modules", "data_files", "scripts", "ext_modules", "headers", "libraries", "package_dir"):
+            if getattr(self, name, None):
+                stop(f"pyproject.toml gives the package `{name}`, which this build does not check. It builds the "
+                     "one package harnesslib/ and nothing beside it")
+        if list(self.packages or []) != ["harnesslib"] or set(self.package_data or {}) != {"harnesslib"}:
+            stop("pyproject.toml names other packages than harnesslib. This build checks the one package "
+                 "harnesslib/ and nothing beside it")
+        for pattern in self.package_data["harnesslib"]:  # a file is copied to where its pattern says, under the staging folder
+            if os.path.isabs(pattern) or ".." in pattern.replace(os.sep, "/").split("/"):
+                stop(f"pyproject.toml lists package data at {pattern!r}, which is outside harnesslib/")
+        for name, ours in OURS.items():
+            if self.cmdclass.get(name) is not ours:
+                stop(f"the command `{name}` is not this file's own, so the package it makes would not be checked")
+
     def folder(self, name: str) -> str:
         """A new folder in the one this run made for itself."""
         if not self.own:
             stop("a package is built through this file's setup() only: it is what gives the build a folder of its own")
-        path = os.path.join(self.own, name)
-        os.mkdir(path)
-        return path
+        return tempfile.mkdtemp(prefix=name + "-", dir=self.own)
 
 
 class BuildPy(build_py):
@@ -305,6 +356,30 @@ class BuildPy(build_py):
             stop(f"the package would be built in {self.build_lib}, which is not the folder this build made for itself")
         super().run()
         pack(os.path.join(self.build_lib, "harnesslib"))
+
+
+class DistInfo(dist_info):
+    """The metadata alone, for a frontend that asks for it first. Where setuptools makes it, it clears three
+    folders by their names, so it is made in the build's own folder and then put in the folder the frontend
+    named, where nothing is replaced."""
+    def finalize_options(self) -> None:
+        if self.output_dir is None:
+            stop("`dist_info` is a build frontend's command, and takes the folder to put the metadata in (--output-dir)")
+        self.wanted = os.path.abspath(str(self.output_dir))
+        self.output_dir = self.distribution.folder("metadata")
+        super().finalize_options()
+
+    def run(self) -> None:
+        super().run()
+        made = str(self.output_dir)
+        for name in sorted(os.listdir(made)):
+            if os.path.lexists(os.path.join(self.wanted, name)):
+                stop(f"the folder named for the metadata, {self.wanted}, holds {name} already, and nothing there is replaced")
+        os.makedirs(self.wanted, exist_ok=True)
+        for name in sorted(os.listdir(made)):
+            shutil.copytree(os.path.join(made, name), os.path.join(self.wanted, name))
+        self.output_dir = pathlib.Path(self.wanted)
+        self.dist_info_dir = os.path.join(self.wanted, os.path.basename(self.dist_info_dir))
 
 
 class BdistWheel(bdist_wheel):
@@ -350,5 +425,7 @@ class SDist(sdist):
         self.archive_files = [publish("source distribution", made, self.dist_dir)]
 
 
+OURS = {"build_py": BuildPy, "bdist_wheel": BdistWheel, "dist_info": DistInfo, "sdist": SDist}
+
 if __name__ == "__main__":  # a build frontend runs this file under that name; a proof imports it to try its parts
-    setup(distclass=Checked, cmdclass={"build_py": BuildPy, "bdist_wheel": BdistWheel, "sdist": SDist})
+    setup(distclass=Checked, cmdclass=OURS)
