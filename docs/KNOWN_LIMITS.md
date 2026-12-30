@@ -25,6 +25,24 @@ Faults that outside reviews found on 2026-12-26 and 2026-12-28 and that are not 
 
 ## Installing, and the selftest
 
+What a build from a clone and an installed copy's selftest check, in one picture. Each item below is something that leaves out.
+
+```mermaid
+flowchart TB
+  fx["fixtures/ in a clone<br/>the controls,<br/>as git tracks them"]
+  pack{{"The build packs them<br/>into one archive, in a<br/>temporary folder<br/>of its own"}}
+  pkg["A wheel or a<br/>source distribution"]
+  again{{"The build opens the<br/>finished file again,<br/>and asks git again"}}
+  chk{"The same controls,<br/>byte for byte, every<br/>module, and nothing<br/>else unchecked?"}
+  stop(["The build stops.<br/>The output folder<br/>is as it was"])
+  out["The file is put in<br/>the output folder"]
+  inst["An installed copy"]
+  st{{"harness selftest there<br/>unpacks the archive into<br/>a private folder, checking<br/>every byte; runs it;<br/>removes the folder;<br/>says where its controls<br/>came from"}}
+  fx --> pack --> pkg --> again --> chk
+  chk -- "yes" --> out --> inst --> st
+  chk -- "no, or it cannot<br/>be checked" --> stop
+```
+
 - **A change to the controls in the instant after the build's last check.** A build from a clone checks the finished wheel or source distribution against a pack of `fixtures/` made at that moment and against what git tracks then. A file that changes after that moment is not seen. Build from a checkout nothing else is writing to.
 - **A disk that gives a name in another composition than git lists it.** The build compares names as they are spelt, because git can track two names that differ only in how a letter is composed. On a disk that changes the composition, a control whose name has an accented letter stops the build though the checkout is clean. Every control's name is plain ASCII today.
 - **What the finished package's metadata says is not checked.** A wheel may hold `harnesslib/` and, in the one `.dist-info` folder named for it, the files setuptools writes there (`METADATA`, `WHEEL`, `RECORD`, `entry_points.txt`, `top_level.txt`, the licence), and nothing else; a source distribution may hold files git tracks and what setuptools writes (`PKG-INFO`, `setup.cfg`, six named files in `countersign.egg-info/`), and nothing from `fixtures/`. The metadata is checked by its file names. What it says, and the `harness` command it declares, are as setuptools made them.

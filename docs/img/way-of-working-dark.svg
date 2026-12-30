@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 732" width="800" height="732" role="img" aria-label="Nine calls from a written work order to a closed session. A person or the session they talk to makes every call; six of the nine are commands of the tool, and four of those write a record.">
+<!-- Drawn as text, for GitHub's dark theme. The file ending -light.svg is the same drawing: the two differ only in the colours of the style block, so a change to one is a change to both. -->
+<title>Nine calls from a written work order to a closed session. A person or the session they talk to makes every call; six of the nine are commands of the tool, and four of those write a record.</title>
+<style>
+.t{fill:#f0f6fc;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;font-size:12.5px}
+.t-b{font-weight:600}
+.t-m{fill:#9198a1}
+.t-s{font-size:11.5px}
+.t-mono{font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;font-size:12px;font-weight:600}
+.t-h{fill:#9198a1;font-size:11px;font-weight:600;letter-spacing:.06em}
+.t-tool{fill:#4493f8}
+.t-rec{fill:#56d364;font-size:11.5px;font-weight:600}
+.t-fail{fill:#f85149}
+.lane{fill:#151b23}
+.box-you{fill:#0d1117;stroke:#656c76}
+.box-person{fill:#272115;stroke:#d29922}
+.box-tool{fill:#121d2f;stroke:#4493f8}
+.box-model{fill:#1f1533;stroke:#ab7df8}
+.chip-rec{fill:#12261e;stroke:#3fb950}
+.ln{stroke:#656c76;fill:none;stroke-width:1.5}
+.hd{fill:#656c76}
+.ln-rec{stroke:#3fb950;fill:none;stroke-width:1.5;stroke-dasharray:2 4;stroke-linecap:round}
+.hd-rec{fill:#3fb950}
+.ln-fail{stroke:#f85149;fill:none;stroke-width:1.5}
+.hd-fail{fill:#f85149}
+</style>
+<rect x="16" y="12" width="228" height="680" rx="8" class="lane"/>
+<text x="130" y="37" class="t t-h" text-anchor="middle">A PERSON, OR THEIR SESSION</text>
+<rect x="252" y="12" width="228" height="680" rx="8" class="lane"/>
+<text x="366" y="37" class="t t-h" text-anchor="middle">THE TOOL’S COMMANDS</text>
+<rect x="488" y="12" width="184" height="680" rx="8" class="lane"/>
+<text x="580" y="37" class="t t-h" text-anchor="middle">MODELS</text>
+<rect x="680" y="12" width="104" height="680" rx="8" class="lane"/>
+<text x="732" y="37" class="t t-h" text-anchor="middle">EVIDENCE LOG</text>
+<rect x="24" y="67" width="212" height="52" rx="6" class="box-you"/>
+<text x="130" y="90" class="t t-b" text-anchor="middle">Writes the work order</text>
+<text x="130" y="105" class="t t-s t-m" text-anchor="middle">what the task owns, and its gate</text>
+<path d="M130 119 L130 137" class="ln"/>
+<polygon points="130,137 126.4,130.0 133.6,130.0" class="hd"/>
+<rect x="260" y="67" width="212" height="52" rx="6" class="box-tool"/>
+<text x="366" y="90" class="t t-mono t-tool" text-anchor="middle">harness lint</text>
+<text x="366" y="105" class="t t-s t-m" text-anchor="middle">checks it before a model starts</text>
+<path d="M236 93 L260 93" class="ln"/>
+<polygon points="260,93 253.0,96.6 253.0,89.4" class="hd"/>
+<rect x="24" y="137" width="212" height="52" rx="6" class="box-person"/>
+<text x="130" y="160" class="t t-b" text-anchor="middle">A person says go</text>
+<text x="130" y="175" class="t t-s t-m" text-anchor="middle">how many workers, on which plan</text>
+<path d="M130 189 L130 207" class="ln"/>
+<polygon points="130,207 126.4,200.0 133.6,200.0" class="hd"/>
+<rect x="260" y="137" width="212" height="52" rx="6" class="box-tool"/>
+<text x="366" y="160" class="t t-mono t-tool" text-anchor="middle">harness log start</text>
+<text x="366" y="175" class="t t-s t-m" text-anchor="middle">opens the session’s log</text>
+<path d="M236 163 L260 163" class="ln"/>
+<polygon points="260,163 253.0,166.6 253.0,159.4" class="hd"/>
+<rect x="686" y="150" width="92" height="26" rx="13" class="chip-rec"/>
+<text x="732" y="167" class="t t-rec" text-anchor="middle">session start</text>
+<path d="M472 163 L686 163" class="ln-rec"/>
+<polygon points="686,163 679.0,166.6 679.0,159.4" class="hd-rec"/>
+<rect x="24" y="207" width="212" height="52" rx="6" class="box-you"/>
+<text x="130" y="237.5" class="t t-b" text-anchor="middle">Starts the worker</text>
+<path d="M130 259 L130 277" class="ln"/>
+<polygon points="130,277 126.4,270.0 133.6,270.0" class="hd"/>
+<rect x="496" y="207" width="168" height="52" rx="6" class="box-model"/>
+<text x="580" y="222.5" class="t t-b" text-anchor="middle">The writer</text>
+<text x="580" y="237.5" class="t t-s t-m" text-anchor="middle">one vendor’s model,</text>
+<text x="580" y="252.5" class="t t-s t-m" text-anchor="middle">in its own worktree</text>
+<path d="M236 233 L496 233" class="ln"/>
+<polygon points="496,233 489.0,236.6 489.0,229.4" class="hd"/>
+<rect x="24" y="277" width="212" height="52" rx="6" class="box-you"/>
+<text x="130" y="307.5" class="t t-b" text-anchor="middle">Runs the gate</text>
+<path d="M130 329 L130 347" class="ln"/>
+<polygon points="130,347 126.4,340.0 133.6,340.0" class="hd"/>
+<rect x="260" y="277" width="212" height="52" rx="6" class="box-tool"/>
+<text x="366" y="292.5" class="t t-mono t-tool" text-anchor="middle">harness gate</text>
+<text x="366" y="307.5" class="t t-s t-m" text-anchor="middle">from outside the worker’s folder</text>
+<text x="366" y="322.5" class="t t-s t-m" text-anchor="middle">PASS, FAIL or ERROR</text>
+<path d="M236 303 L260 303" class="ln"/>
+<polygon points="260,303 253.0,306.6 253.0,299.4" class="hd"/>
+<path d="M472 303 L530 303 L530 259" class="ln-fail"/>
+<polygon points="530,259 533.6,266.0 526.4,266.0" class="hd-fail"/>
+<text x="540" y="291" class="t t-s t-fail">FAIL: the writer</text>
+<text x="540" y="306" class="t t-s t-fail">retries with the</text>
+<text x="540" y="321" class="t t-s t-fail">gate’s reason</text>
+<rect x="24" y="347" width="212" height="52" rx="6" class="box-you"/>
+<text x="130" y="377.5" class="t t-b" text-anchor="middle">Logs the attempt</text>
+<path d="M130 399 L130 417" class="ln"/>
+<polygon points="130,417 126.4,410.0 133.6,410.0" class="hd"/>
+<rect x="260" y="347" width="212" height="52" rx="6" class="box-tool"/>
+<text x="366" y="370" class="t t-mono t-tool" text-anchor="middle">harness log attempt</text>
+<text x="366" y="385" class="t t-s t-m" text-anchor="middle">takes the gate’s result</text>
+<path d="M236 373 L260 373" class="ln"/>
+<polygon points="260,373 253.0,376.6 253.0,369.4" class="hd"/>
+<rect x="686" y="360" width="92" height="26" rx="13" class="chip-rec"/>
+<text x="732" y="377" class="t t-rec" text-anchor="middle">attempt</text>
+<path d="M472 373 L686 373" class="ln-rec"/>
+<polygon points="686,373 679.0,376.6 679.0,369.4" class="hd-rec"/>
+<rect x="24" y="417" width="212" height="52" rx="6" class="box-you"/>
+<text x="130" y="447.5" class="t t-b" text-anchor="middle">Sends the work to a reviewer</text>
+<path d="M130 469 L130 487" class="ln"/>
+<polygon points="130,487 126.4,480.0 133.6,480.0" class="hd"/>
+<rect x="496" y="417" width="168" height="52" rx="6" class="box-model"/>
+<text x="580" y="440" class="t t-b" text-anchor="middle">The reviewer</text>
+<text x="580" y="455" class="t t-s t-m" text-anchor="middle">another vendor’s model</text>
+<path d="M236 443 L496 443" class="ln"/>
+<polygon points="496,443 489.0,446.6 489.0,439.4" class="hd"/>
+<rect x="24" y="487" width="212" height="52" rx="6" class="box-you"/>
+<text x="130" y="502.5" class="t t-b" text-anchor="middle">Checks each finding</text>
+<text x="130" y="517.5" class="t t-s t-m" text-anchor="middle">against the code,</text>
+<text x="130" y="532.5" class="t t-s t-m" text-anchor="middle">and writes the answer</text>
+<path d="M130 539 L130 557" class="ln"/>
+<polygon points="130,557 126.4,550.0 133.6,550.0" class="hd"/>
+<rect x="260" y="487" width="212" height="52" rx="6" class="box-tool"/>
+<text x="366" y="510" class="t t-mono t-tool" text-anchor="middle">harness log append</text>
+<text x="366" y="525" class="t t-s t-m" text-anchor="middle">the review’s record</text>
+<path d="M236 513 L260 513" class="ln"/>
+<polygon points="260,513 253.0,516.6 253.0,509.4" class="hd"/>
+<rect x="686" y="500" width="92" height="26" rx="13" class="chip-rec"/>
+<text x="732" y="517" class="t t-rec" text-anchor="middle">review</text>
+<path d="M472 513 L686 513" class="ln-rec"/>
+<polygon points="686,513 679.0,516.6 679.0,509.4" class="hd-rec"/>
+<rect x="24" y="557" width="212" height="52" rx="6" class="box-person"/>
+<text x="130" y="587.5" class="t t-b" text-anchor="middle">A person merges</text>
+<path d="M130 609 L130 627" class="ln"/>
+<polygon points="130,627 126.4,620.0 133.6,620.0" class="hd"/>
+<rect x="24" y="627" width="212" height="52" rx="6" class="box-you"/>
+<text x="130" y="657.5" class="t t-b" text-anchor="middle">Closes the session</text>
+<rect x="260" y="627" width="212" height="52" rx="6" class="box-tool"/>
+<text x="366" y="650" class="t t-mono t-tool" text-anchor="middle">harness log end</text>
+<text x="366" y="665" class="t t-s t-m" text-anchor="middle">harness scoreboard reads it back</text>
+<path d="M236 653 L260 653" class="ln"/>
+<polygon points="260,653 253.0,656.6 253.0,649.4" class="hd"/>
+<rect x="686" y="640" width="92" height="26" rx="13" class="chip-rec"/>
+<text x="732" y="657" class="t t-rec" text-anchor="middle">session end</text>
+<path d="M472 653 L686 653" class="ln-rec"/>
+<polygon points="686,653 679.0,656.6 679.0,649.4" class="hd-rec"/>
+<rect x="24" y="699" width="14" height="14" rx="3" class="box-tool"/>
+<text x="45" y="710" class="t t-s t-m">a command of the tool</text>
+<rect x="213" y="699" width="14" height="14" rx="3" class="box-model"/>
+<text x="234" y="710" class="t t-s t-m">a model</text>
+<rect x="316" y="699" width="14" height="14" rx="3" class="box-person"/>
+<text x="337" y="710" class="t t-s t-m">a person decides</text>
+<rect x="469" y="699" width="14" height="14" rx="3" class="chip-rec"/>
+<text x="490" y="710" class="t t-s t-m">a record, checked before it is written</text>
+</svg>

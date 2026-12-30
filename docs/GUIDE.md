@@ -133,6 +133,20 @@ git add .harness && git commit -qm "Log of the first run"    # harness log write
 harness scoreboard                                        # first-try rate 0/1: the first attempt failed
 ```
 
+The session's log file now holds six records, one per line, in the order the commands wrote them:
+
+```mermaid
+flowchart TB
+  r1["session_start<br/>harness log start"]
+  r2["task<br/>harness log append"]
+  r3["attempt 1: the gate says<br/>FAIL, outcome retry<br/>harness log attempt"]
+  r4["attempt 2: the gate says<br/>PASS, outcome pass<br/>harness log attempt"]
+  r5["review<br/>harness log append"]
+  r6["session_end<br/>harness log end"]
+  sb{{"harness scoreboard<br/>first-try rate 0/1: the<br/>first attempt failed"}}
+  r1 --> r2 --> r3 --> r4 --> r5 --> r6 --> sb
+```
+
 **Where each command runs.** `harness lint`, `gate`, `log` and `scoreboard` run in the main checkout. `--worktree` tells the gate which folder to judge. Run from inside the lane, `harness gate` refuses an order that lies in the same folder, and `harness log` refuses to write in a linked worktree.
 
 ## 3. One task, end to end
@@ -184,6 +198,29 @@ sequenceDiagram
 
 ## 4. The gate loop
 
+The work order and the gate program sit outside the lane's worktree, and the runner refuses them when they do not, so a worker cannot edit its own judge:
+
+```mermaid
+flowchart TB
+  subgraph main["The main checkout"]
+    order["Work order<br/>names the gate"]
+    prog["Gate program"]
+  end
+  runner{{"harness gate"}}
+  subgraph wt["The worker's worktree"]
+    work["The work to be judged"]
+  end
+  bad["A work order or a gate<br/>program that sits<br/>inside the worktree"]
+  verdict["PASS, exit 0<br/>FAIL, exit 1: the reason<br/>goes to the retry<br/>ERROR, exit 3:<br/>could not judge"]
+  order --> runner
+  prog --> runner
+  runner -- "runs the program there:<br/>no input, a timeout" --> wt
+  runner --> verdict
+  bad -. "refused: ERROR" .-> runner
+```
+
+The tool does not follow what the gate program then reads: keep the gate, and what it loads, out of the worker's reach.
+
 A gate is a program. It runs the work, and its exit code is the verdict ([CONTRACTS.md](CONTRACTS.md) §2). ERROR exists so that a broken test setup is never blamed on the worker: it should not use up an attempt (the caller numbers the attempts, so this is the orchestrator's to keep).
 
 ```mermaid
@@ -224,6 +261,21 @@ Every setting comes from three layers: the tool's, the project's (`.harness/<nam
 - A personal file changes personal things: which providers are on, plan names, reset times, how the hook's results reach you. It cannot loosen a check. If it tries, it is not applied, and `harness config check` says why.
 - A committed settings file that is a link is refused outright: a commit shows where a link points, not the settings that would run.
 - `harness registry` shows which lanes this machine's settings allow and checks the settings. `harness registry sync` writes the Claude Code lane files in `.claude/agents/` from the committed layers only, so they are the same whoever runs it.
+
+```mermaid
+flowchart TB
+  tool["First, the tool's layer<br/>harnesslib/policy/lint.json<br/>ships with the tool"]
+  project["Then the project's layer<br/>.harness/lint.json<br/>committed"]
+  person["Last, the person's layer<br/>~/.config/harness/lint.json<br/>never committed"]
+  rule{"Does the person's<br/>layer loosen<br/>a check?"}
+  dropped["It is not applied:<br/>the committed layers<br/>are used, and harness<br/>config check says why"]
+  effect(["The values in effect.<br/>harness config show<br/>prints each with the<br/>layer it came from"])
+  tool -- "a later layer wins,<br/>key by key" --> project --> person --> rule
+  rule -- "no" --> effect
+  rule -- "yes" --> dropped --> effect
+```
+
+Shown for `lint.json`. The other four settings files are layered the same way; what a person's layer may not change differs by file ([CONTRACTS.md](CONTRACTS.md) §7).
 
 **Turning the hook on** takes two files, both committed with the project. `.harness/project.json` says what it checks: here, JSON files under `findings/`, against the research rules.
 
@@ -299,6 +351,20 @@ A gate cannot judge a look. When the result is a map, a screen, art, a render, a
 | Choices | Before any work order, while the shape of the work is unknown | Sketches or a working prototype of the options, drawn over the real output, with questions | Answers, pins on exact spots, and often a design in the person's own words that is none of the options |
 | Survey | Before the fix is planned | The real output, every item selectable | A mark per item, right or wrong and where; the marks calibrate the automatic check and set the work order's scope |
 | Verdict | After the gate passes, before the merge | Before and after | "Merge it" or "Fix first", per group and overall |
+
+The survey and the verdict, as one loop:
+
+```mermaid
+flowchart TB
+  out["The real output<br/>a map, a screen,<br/>a chart, a layout"]
+  page["A private page where<br/>every item can be marked"]
+  marks["The person's marks,<br/>saved as they are made<br/>and read back as data"]
+  order["The work order's scope,<br/>and the automatic check,<br/>set from the marks"]
+  fix["The fix, through its gate"]
+  verdict(["Before and after,<br/>side by side: Merge it,<br/>or Fix first"])
+  out --> page --> marks --> order --> fix --> verdict
+  verdict -- "Fix first" --> order
+```
 
 **What every page must have:**
 
