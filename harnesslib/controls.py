@@ -195,24 +195,26 @@ def composed_alike(extra: Iterable[str], gone: Iterable[str]) -> int:
     return sum(1 for p in extra if unicodedata.normalize("NFC", p) in wanted)
 
 
-# Under a git hook these name the caller's repository, and git obeys them wherever it is started.
-GIT_SAYS_WHERE = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY",
-                  "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GIT_PREFIX")
+# A hook or a file-system monitor the person's settings name is not run to read a list.
+QUIET_GIT = ("-c", "core.hooksPath=" + os.devnull, "-c", "core.fsmonitor=false")
 
 
 def git_tracks(repo: str, folder: str) -> Optional[List[str]]:
     """The files git tracks under repo/folder, by their path from there; with "" for the folder, all it
     tracks. None when repo is no clone.
 
-    Asked of the checkout the folder lies in, whatever the environment says of another. Refused when
-    git cannot be started or will not say: a clone's folder is packed only when it can be held
-    against what git tracks.
+    Asked of the checkout the folder lies in, whatever the environment says: every GIT_ variable is
+    left out, since under a git hook they name the caller's repository, and others change how a path
+    is matched or have git write a trace. Git is asked for all it tracks and the folder's files are
+    picked out here by their exact spelling, so no setting of git's decides what "in the folder"
+    means. Refused when git cannot be started or will not say: a clone's folder is packed only when
+    it can be held against what git tracks.
     """
     if not os.path.lexists(os.path.join(repo, ".git")):
         return None
-    env = {k: v for k, v in os.environ.items() if k not in GIT_SAYS_WHERE}
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith("GIT_")}
     try:
-        p = subprocess.run(["git", "-C", repo, "ls-files", "-z", *(["--", folder] if folder else [])], env=env,
+        p = subprocess.run(["git", "-C", repo, *QUIET_GIT, "ls-files", "-z"], env=env,
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     except OSError as exc:  # no git on the PATH, as in a slim container image
         raise Refused(f"this is a clone and git cannot be started ({exc.strerror or exc}), so the build cannot tell what "
@@ -220,7 +222,8 @@ def git_tracks(repo: str, folder: str) -> Optional[List[str]]:
     if p.returncode != 0:  # a clone that belongs to somebody else, for one: a folder mounted into a container
         said = (p.stderr.decode("utf-8", "replace").strip().splitlines() or [f"exit {p.returncode}"])[0]
         raise Refused(f"git cannot say what it tracks in {folder}/ ({said[:200]}). Put that right, or build from a copy without .git")
-    return [os.fsdecode(n)[len(folder) + 1 if folder else 0:] for n in p.stdout.split(b"\0") if n]
+    names = [os.fsdecode(n) for n in p.stdout.split(b"\0") if n]
+    return [n[len(folder) + 1:] for n in names if n.startswith(folder + "/")] if folder else names
 
 
 def not_as_listed(root: str, listed: Iterable[str]) -> Tuple[List[str], List[str]]:
