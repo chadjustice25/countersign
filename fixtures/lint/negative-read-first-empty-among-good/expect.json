@@ -1,0 +1,21 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "error docs/tasks/001-alpha.md: read_first must be a list of paths; got entry '' [bad-read-first]",
+ "json": [
+  [
+   [
+    "errors"
+   ],
+   2
+  ],
+  [
+   [
+    "warnings"
+   ],
+   0
+  ]
+ ],
+ "output_contains": [
+  "error docs/tasks/001-alpha.md: read_first 'src/gone.ts' does not exist under"
+ ]
+}

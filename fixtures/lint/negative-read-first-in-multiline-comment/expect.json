@@ -1,0 +1,18 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "read_first 'src/prototype.ts' is not in the 'Read first' section: it stands only on a line that an HTML comment marker (<!-- or -->) hides (D16) [read-first-not-in-prose]",
+ "json": [
+  [
+   [
+    "errors"
+   ],
+   1
+  ],
+  [
+   [
+    "warnings"
+   ],
+   0
+  ]
+ ]
+}

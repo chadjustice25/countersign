@@ -42,7 +42,7 @@ import json
 import os
 import re
 import sys
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 from harnesslib import config
 from harnesslib import result as r
@@ -65,6 +65,7 @@ KNOWN = set(REQUIRED) | {"assignee", "branch", "forbids", "read_first", "paralle
                          "checkpoint_every_n_tool_calls", "routing"}
 WARNINGS = {"pointer-phrase", "build-no-file"}
 BACKTICK = re.compile(r"`([^`]+)`")
+FENCE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
 PATHISH = re.compile(r"/|\.[A-Za-z][A-Za-z0-9]{0,7}$")
 BARE_PATH = re.compile(r"(?<![\w`])[\w.-]+/[\w./-]*[\w/]")
 CONFIG_OPT_IN = False  # lint runs wherever it is asked to; a personal layer can only tighten it
@@ -149,13 +150,28 @@ class Spec:
         return next((body for t, body in self.sections if t == title), None)
 
 
+def fence_step(fence: Optional[Tuple[str, int]], line: str) -> Optional[Tuple[str, int]]:
+    """The code fence open after this line, as (character, length), or None.
+
+    A fence opens with three or more backticks or tildes and closes with a line of the same
+    character, at least as many of them and nothing after: a shorter run, the other character or
+    a line with words after the run is the block's text. A backtick run with a backtick later on
+    the line opens nothing (it is a code span)."""
+    m = FENCE.match(line)
+    if not m:
+        return fence
+    run, rest = m.group(1), m.group(2)
+    if fence is None:
+        return None if run[0] == "`" and "`" in rest else (run[0], len(run))
+    return None if run[0] == fence[0] and len(run) >= fence[1] and not rest.strip() else fence
+
+
 def parse_prose(spec: Spec) -> None:
-    in_fence = False
+    fence: Optional[Tuple[str, int]] = None
     current: Optional[List[str]] = None
     for line in spec.text.splitlines():
-        if line.lstrip().startswith("```"):
-            in_fence = not in_fence
-        if not in_fence and line.startswith("## "):
+        fence = fence_step(fence, line)
+        if fence is None and line.startswith("## "):  # a fence's own lines never start with ##
             current = []
             spec.sections.append((line[3:].strip(), current))
             continue
@@ -200,8 +216,53 @@ def numbered(body: List[str]) -> List[str]:
     return out
 
 
-def backticked_paths(lines: List[str]) -> List[str]:
-    return [m for line in lines for m in BACKTICK.findall(line)]
+def unreadable(line: str) -> bool:
+    """Lint cannot say which code spans a reader sees on this line: it has an escaped backtick,
+    two backticks together, or an odd number of them. A code fence's own line is not such a line."""
+    if FENCE.match(line):
+        return False
+    return "\\`" in line or "``" in line or line.count("`") % 2 == 1
+
+
+def code_spans(lines: List[str]) -> List[str]:
+    """Every code span that opens and closes on one line, the spaces just inside it dropped.
+    A line lint cannot read names nothing."""
+    return [m.strip(" ") for line in lines if not unreadable(line) for m in BACKTICK.findall(line)]
+
+
+def shown_lines(section: List[str]) -> List[str]:
+    """The lines of a section that no HTML comment touches.
+
+    Lint fails closed on what a reader can see, so this hides too much sooner than too little: a
+    comment runs from <!-- to the next --> or to the end of the section, whatever stands around
+    the markers, and a --> with no comment open hides every line up to it (the comment began
+    above the section)."""
+    hidden = [False] * len(section)
+    inside = False
+    for n, line in enumerate(section):
+        at = 0
+        while True:
+            if inside:
+                hidden[n] = True
+                end = line.find("-->", at)
+                if end == -1:
+                    break
+                inside, at = False, end + 3
+                continue
+            start, end = line.find("<!--", at), line.find("-->", at)
+            if end != -1 and (start == -1 or end < start):
+                hidden[:n + 1] = [True] * (n + 1)
+                at = end + 3
+            elif start != -1:
+                hidden[n] = True
+                inside, at = True, start + 4
+            else:
+                break
+    return [line for line, gone in zip(section, hidden) if not gone]
+
+
+def good_read_first(entry: Any) -> bool:
+    return isinstance(entry, str) and bool(entry) and entry.isprintable()
 
 
 def names_a_file(text: str) -> bool:
@@ -210,12 +271,23 @@ def names_a_file(text: str) -> bool:
     return bool(BARE_PATH.search(BACKTICK.sub("", text)))
 
 
-def prose_field(preamble: List[str], label: str) -> Optional[str]:
+def prose_fields(preamble: List[str], label: str) -> Iterator[str]:
+    """What each bold declaration of label before the first section says.
+
+    Lint fails closed here. The label counts wherever it stands in bold, the fenced header
+    included, in any letter case, with ** or __, the colon inside the bold or after it, escaped
+    or not. The value
+    runs to the next ' · ', the next declaration of the same label or the end of the line; one
+    whole pair of backticks around it is dropped. An empty value, or one with a backtick left
+    over, is a value like any other, so it cannot agree with the header."""
+    bold = r"(?:\*\*|__)"
+    declared = re.compile(rf"{bold}\s*{re.escape(label)}\s*(?:\\?:\s*{bold}|{bold}\s*\\?:)", re.I)
     for line in preamble:
-        m = re.search(r"\*\*" + re.escape(label) + r":\*\*\s*(.+?)(?:\s+·\s+|$)", line)
-        if m:
-            return m.group(1).strip().strip("`").strip()
-    return None
+        for field in declared.split(line)[1:]:
+            value = re.split(r"\s+·\s+", field, maxsplit=1)[0].strip()
+            if len(value) >= 2 and value[0] == value[-1] == "`" and "`" not in value[1:-1]:
+                value = value[1:-1].strip()
+            yield value
 
 
 # ---- per-spec checks ----------------------------------------------------------------
@@ -331,9 +403,9 @@ class Linter:
             self.add("bad-assignee", w, "assignee.model must be the model as reported, or null")
 
     def path_list(self, h: Dict[str, Any], key: str, cid: str, w: str, required: bool) -> List[str]:
-        val = h.get(key, None if required else [])
-        if val is None and required:
-            return []  # missing-field already said so
+        if key not in h:
+            return []  # for a required key, missing-field already said so
+        val = h[key]
         if not isinstance(val, list) or not all(isinstance(p, str) and p for p in val):
             self.add(cid, w, f"{key} must be a list of paths")
             return []
@@ -350,12 +422,20 @@ class Linter:
 
     def check_read_first(self, h: Dict[str, Any], w: str) -> None:
         val = h.get("read_first", [])
-        if not isinstance(val, list) or not all(isinstance(p, str) and p for p in val):
+        if not isinstance(val, list):
             self.add("bad-read-first", w, "read_first must be a list of paths")
             return
+        good: List[str] = []
+        for p in val:
+            if not isinstance(p, str) or not p:
+                self.add("bad-read-first", w, f"read_first must be a list of paths; got entry {p!r}")
+            elif not p.isprintable():
+                self.add("bad-read-first", w, f"read_first entry {p!r} contains a control or other unprintable character")
+            else:
+                good.append(p)
         if h.get("status") in FINISHED_STATUSES:
             return  # read already; the work may have removed or moved it since (D134)
-        for p in val:
+        for p in good:
             full = p if os.path.isabs(p) else os.path.join(self.root, *p.split("/"))
             if not os.path.exists(full):
                 self.add("missing-read-first", w, f"read_first '{p}' does not exist under {self.root}")
@@ -445,6 +525,18 @@ class Linter:
         aliases = {m.get("alias") for m in models.values() if m.get("alias")}
         return model not in reg_mod.NOT_IDS and model not in aliases
 
+    @staticmethod
+    def why_unseen(path: str, section: List[str]) -> str:
+        """For a path the header names and lint did not find in a section: what hid it, when
+        the path does stand there in backticks."""
+        on = [line for line in section if f"`{path}`" in line or f"` {path} `" in line]
+        if not on:
+            return ""
+        if any(unreadable(line) for line in on):
+            return (": it stands on a line whose code spans lint cannot read (an escaped or doubled "
+                    "backtick, or one left open)")
+        return ": it stands only on a line that an HTML comment marker (<!-- or -->) hides"
+
     def check_prose(self, spec: Spec) -> None:
         w, cfg = spec.rel, self.cfg
         titles = [t for t, _ in spec.sections]
@@ -459,23 +551,36 @@ class Linter:
         h = spec.header or {}
         may_change = spec.section("You may change")
         if may_change is not None and isinstance(h.get("owns"), list):
-            prose = [p for p in backticked_paths(may_change)]
+            named = code_spans(shown_lines(may_change))
             for o in h["owns"]:
-                if isinstance(o, str) and o not in prose:
-                    self.add("owns-not-in-prose", w, f"owns '{o}' is not listed in 'You may change' (D16)")
-            for p in prose:
+                if isinstance(o, str) and o not in named:
+                    self.add("owns-not-in-prose", w, f"owns '{o}' is not listed in 'You may change'"
+                             f"{self.why_unseen(o, may_change)} (D16)")
+            for p in code_spans(may_change):  # one inside a comment too: lint cannot be sure nobody sees it
                 if p not in h["owns"] and p != spec.rel:
                     self.add("prose-not-in-owns", w, f"'You may change' lists '{p}', which owns does not (D16)")
+            for line in may_change:
+                if unreadable(line):
+                    self.add("prose-not-in-owns", w, "'You may change' has a line whose code spans lint cannot "
+                             f"read, so it cannot say every path on it is owned: '{r.clip(line.strip(), 80)}'. "
+                             "Write each path in one pair of backticks, with no escaped or doubled backtick "
+                             "on the line (D16)")
         read_first = spec.section("Read first")
         if read_first is not None and isinstance(h.get("read_first"), list):
-            text = "\n".join(read_first)
+            named = code_spans(shown_lines(read_first))
             for p in h["read_first"]:
-                if isinstance(p, str) and f"`{p}`" not in text:
-                    self.add("read-first-not-in-prose", w, f"read_first '{p}' is not in the 'Read first' section (D16)")
+                if good_read_first(p) and p not in named:
+                    self.add("read-first-not-in-prose", w, f"read_first '{p}' is not in the 'Read first' section"
+                             f"{self.why_unseen(p, read_first)} (D16)")
         for label, key, cid in (("Status", "status", "status-mismatch"), ("Branch", "branch", "branch-mismatch")):
-            prose = prose_field(spec.preamble, label)
-            if prose is not None and isinstance(h.get(key), str) and prose.lower() != h[key].lower():
-                self.add(cid, w, f"the {label} line says '{prose}', the header says '{h[key]}' (D16)")
+            if not isinstance(h.get(key), str):
+                continue
+            for prose in prose_fields(spec.preamble, label):
+                if "`" in prose:
+                    self.add(cid, w, f"the {label} line says '{prose}', with a backtick left over; write the "
+                             f"value plain or in one pair of backticks (the header says '{h[key]}') (D16)")
+                elif prose.lower() != h[key].lower():
+                    self.add(cid, w, f"the {label} line says '{prose}', the header says '{h[key]}' (D16)")
         done = spec.section("Done when")
         exempt = [s.lower() for s in cfg["done_when_exempt"]]
         for item in bullets(done or []):

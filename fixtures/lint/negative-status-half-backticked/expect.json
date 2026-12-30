@@ -1,0 +1,18 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "the Status line says '`merged', with a backtick left over; write the value plain or in one pair of backticks (the header says 'merged') (D16) [status-mismatch]",
+ "json": [
+  [
+   [
+    "errors"
+   ],
+   1
+  ],
+  [
+   [
+    "warnings"
+   ],
+   0
+  ]
+ ]
+}

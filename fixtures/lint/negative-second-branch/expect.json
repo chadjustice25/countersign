@@ -1,0 +1,18 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "the Branch line says 'task/001-other', the header says 'task/001-alpha' (D16) [branch-mismatch]",
+ "json": [
+  [
+   [
+    "errors"
+   ],
+   1
+  ],
+  [
+   [
+    "warnings"
+   ],
+   0
+  ]
+ ]
+}

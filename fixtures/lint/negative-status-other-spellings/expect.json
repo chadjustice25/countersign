@@ -1,0 +1,21 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "the Status line says 'open', the header says 'merged' (D16) [status-mismatch]",
+ "json": [
+  [
+   [
+    "errors"
+   ],
+   2
+  ],
+  [
+   [
+    "warnings"
+   ],
+   0
+  ]
+ ],
+ "output_contains": [
+  "the Status line says 'in progress', the header says 'merged' (D16) [status-mismatch]"
+ ]
+}

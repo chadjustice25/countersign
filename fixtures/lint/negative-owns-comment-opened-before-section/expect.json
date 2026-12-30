@@ -1,0 +1,21 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "owns 'src/alpha.ts' is not listed in 'You may change': it stands only on a line that an HTML comment marker (<!-- or -->) hides (D16) [owns-not-in-prose]",
+ "json": [
+  [
+   [
+    "errors"
+   ],
+   2
+  ],
+  [
+   [
+    "warnings"
+   ],
+   0
+  ]
+ ],
+ "output_contains": [
+  "error docs/tasks/001-alpha.md: owns 'test/alpha.test.ts' is not listed in 'You may change': it stands only on a line that an HTML comment marker (<!-- or -->) hides (D16) [owns-not-in-prose]"
+ ]
+}

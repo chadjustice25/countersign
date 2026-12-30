@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "'You may change' lists 'package.json', which owns does not"
+}

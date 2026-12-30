@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "the Status line says 'closed', the header says 'open'"
+}

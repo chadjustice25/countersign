@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "read_first 'src/types.ts' is not in the 'Read first' section: it stands on a line whose code spans lint cannot read"
+}

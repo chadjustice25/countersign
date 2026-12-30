@@ -1,0 +1,21 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "error docs/tasks/001-alpha.md: read_first entry 'src/types\\x1f.ts' contains a control or other unprintable character [bad-read-first]",
+ "output_lacks": [
+  "\u001f"
+ ],
+ "json": [
+  [
+   [
+    "errors"
+   ],
+   1
+  ],
+  [
+   [
+    "warnings"
+   ],
+   0
+  ]
+ ]
+}

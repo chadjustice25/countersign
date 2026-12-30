@@ -1,0 +1,22 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "the Status line says 'closed', the header says 'open' (D16) [status-mismatch]",
+ "output_contains": [
+  "the Status line says 'in progress', the header says 'open' (D16) [status-mismatch]",
+  "the Branch line says 'task/001-other', the header says 'task/001-alpha' (D16) [branch-mismatch]"
+ ],
+ "json": [
+  [
+   [
+    "errors"
+   ],
+   3
+  ],
+  [
+   [
+    "warnings"
+   ],
+   0
+  ]
+ ]
+}

@@ -1,0 +1,4 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "'You may change' has a line whose code spans lint cannot read, so it cannot say every path on it is owned: '- \\`src/alpha.ts `package.json`'"
+}

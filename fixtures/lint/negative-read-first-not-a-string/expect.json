@@ -1,0 +1,18 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "error docs/tasks/001-alpha.md: read_first must be a list of paths; got entry 42 [bad-read-first]",
+ "json": [
+  [
+   [
+    "errors"
+   ],
+   1
+  ],
+  [
+   [
+    "warnings"
+   ],
+   0
+  ]
+ ]
+}
