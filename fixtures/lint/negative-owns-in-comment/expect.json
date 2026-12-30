@@ -1,0 +1,18 @@
+{
+ "verdict": "FAIL",
+ "reason_contains": "owns 'test/alpha.test.ts' is not listed in 'You may change': it stands only on a line that an HTML comment marker (<!-- or -->) hides (D16) [owns-not-in-prose]",
+ "json": [
+  [
+   [
+    "errors"
+   ],
+   1
+  ],
+  [
+   [
+    "warnings"
+   ],
+   0
+  ]
+ ]
+}

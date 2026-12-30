@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "countersign"
-version = "0.1.2"
+version = "0.1.3"
 description = "A harness for AI coding agents: one model writes, another vendor's model countersigns, and the record keeps both."
 readme = "README.md"
 requires-python = ">=3.11"

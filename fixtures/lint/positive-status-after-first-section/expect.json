@@ -1,0 +1,27 @@
+{
+ "verdict": "PASS",
+ "reason_contains": "PASS lint: 2 spec(s), 0 lane file(s), 0 warning(s)",
+ "json": [
+  [
+   [
+    "errors"
+   ],
+   0
+  ],
+  [
+   [
+    "warnings"
+   ],
+   0
+  ],
+  [
+   [
+    "specs"
+   ],
+   [
+    "docs/tasks/001-alpha.md",
+    "docs/tasks/002-bravo.md"
+   ]
+  ]
+ ]
+}

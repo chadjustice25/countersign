@@ -1,6 +1,6 @@
 # Known limits
 
-Faults that outside reviews found on 2026-12-26 and 2026-12-28 and that are not fixed. Each was reproduced, and each needs an unusual setup to be met. Limits that belong to a rule are stated with that rule in [CONTRACTS.md](CONTRACTS.md).
+Faults that outside reviews found between 2026-12-26 and 2026-12-29 and that are not fixed. Each was reproduced, and each needs an unusual setup to be met. Limits that belong to a rule are stated with that rule in [CONTRACTS.md](CONTRACTS.md).
 
 ## Content gate
 
@@ -10,9 +10,11 @@ Faults that outside reviews found on 2026-12-26 and 2026-12-28 and that are not 
 
 ## Lint
 
-- **Two Status lines.** Lint reads the first `**Status:**` line of a work order and does not see a second one that contradicts it. An order whose header and first Status line say `merged` passes with a later line that says `open`, and its missing read-first files are not asked for.
-- **A read-first entry that could never be a file,** such as one that holds a NUL character, passes in a finished order.
-- **The read-first check on the prose searches the raw text.** A path inside an HTML comment counts as named. A path written with a space inside its backticks does not.
+Lint checks that a work order written in the plain form agrees with its header. It reads the file's text and is not a Markdown renderer, and it does not defend against an author who sets out to deceive it: whoever writes the order can already put any path in the header. The plain form is in [CONTRACTS.md](CONTRACTS.md) §1.3.
+
+- **A path that only a renderer would hide counts as named.** A backticked path in a link's destination, in an HTML attribute or in a table cell a renderer drops satisfies the "Read first" and "You may change" lists, though a reader sees none. An extra path written so in "You may change" is still refused.
+- **Some orders a reader would call right are refused.** A line with an escaped backtick, two backticks together or an odd number of them names nothing, and in "You may change" it is an error. A comment on the same line as a path, or a diagram's `-->` in the same section, hides the path. Fields that share a line with a Status or Branch declaration must be separated by ` · `. In each case the message says what lint could not read.
+- **Text inside an HTML block** is read as Markdown: a line there that starts `## ` begins a section for lint, and not for a renderer.
 - **A finished order whose gate program is gone still fails,** with `gate-missing`. Only its read-first files are let go.
 
 ## Scoreboard and log
