@@ -123,16 +123,18 @@ flowchart TB
   code["A copy of the code"]
   fault["One deliberate fault<br/>is put into it"]
   run{{"The cases are run<br/>on the broken copy"}}
-  q{"Did the expected<br/>cases turn red?"}
-  ok(["This fault is caught"])
-  hole(["A hole in the cases:<br/>the proof fails"])
+  q{"Did exactly the<br/>expected cases<br/>turn red?"}
+  ok["This fault is caught"]
+  pass(["Every fault was caught:<br/>the proof passes"])
+  fail(["The proof fails"])
   code --> fault --> run --> q
   q -- "yes" --> ok
-  q -- "no" --> hole
+  q -- "no" --> fail
   ok -- "the next fault,<br/>one at a time" --> fault
+  ok -- "none left" --> pass
 ```
 
-A fault that leaves every case green shows a hole in the cases.
+A mutation proof tests the cases themselves. It passes only when every planted fault turns exactly its expected cases red; a fault the cases did not notice would fail it.
 
 </details>
 
