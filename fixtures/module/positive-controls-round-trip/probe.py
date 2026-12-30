@@ -1,4 +1,5 @@
-"""The controls archive (harnesslib/controls.py): what it carries, what it refuses, what a comparison sees.
+"""The controls archive (harnesslib/controls.py): what it carries, what it refuses, what a comparison sees,
+and what a folder holds beside or short of a list.
 
 Every `*-controls-*` case of this group links to this one file; the folder's name picks the check.
 A negative case's control passes when the archive, the folder or the difference is refused or seen
@@ -8,6 +9,7 @@ the probe says PASS and the control is wrong.
 import hashlib
 import json
 import os
+import shutil
 import stat
 import sys
 import tempfile
@@ -198,6 +200,71 @@ def change_copy(copy: str) -> None:
         raise KeyError(CASE)
 
 
+def held_against_a_list(tree: str) -> None:
+    """A folder held against the list of what belongs in it, as the build holds fixtures/ against what git tracks."""
+    at = lambda rel: os.path.join(tree, *rel.split("/"))  # noqa: E731
+    names = sorted(list(FILES) + list(LINKS))
+    if CASE == "negative-controls-listed-extra-file":
+        with open(at("deep/stray.txt"), "wb") as fh:
+            fh.write(b"stray\n")
+    elif CASE == "negative-controls-listed-extra-link":
+        os.symlink("er", at("deep/stray"))  # a link to a folder: it is an entry like a file, and is not entered
+    elif CASE == "negative-controls-listed-missing-file":
+        os.unlink(at("plain.txt"))
+    elif CASE == "negative-controls-listed-missing-folder":
+        shutil.rmtree(at("deep"))  # as a sparse checkout leaves a group out: git calls none of it deleted
+    elif CASE == "negative-controls-listed-both-ways":
+        # As many come as go, one of them by a change of letter case only: a count would not tell.
+        os.rename(at("plain.txt"), at("Plain.txt"))
+        os.unlink(at("empty"))
+        with open(at("deep/stray.txt"), "wb") as fh:
+            fh.write(b"stray\n")
+    elif CASE == "negative-controls-listed-space-after-name":
+        names = sorted(n + " " if n == "plain.txt" else n for n in names)  # a name is its every character: git tracks `a` and `a ` apart
+    elif CASE == "negative-controls-listed-space-before-name":
+        names = sorted(" " + n if n == "plain.txt" else n for n in names)  # nor does a space in front fall away
+    elif CASE == "negative-controls-listed-other-composition":
+        # The folder has the letter as e and a mark; the list has it as one character. Git can track both
+        # names, so to take them for one could lose a tracked file unseen. They are two names.
+        with open(at("cafe\u0301.txt"), "wb") as fh:
+            fh.write(b"one file\n")
+        names = sorted(names + ["caf\u00e9.txt"])
+        try:
+            controls.build(tree, os.path.join(os.path.dirname(tree), "listed.zip"), names)
+        except controls.NotAsListed as exc:
+            done(r.FAIL, str(exc).encode("ascii", "backslashreplace").decode("ascii"))
+        done(r.PASS, "the folder was packed")
+    elif CASE == "negative-controls-listed-when-packing":
+        # What is packed is held against the list, not only what was looked at before.
+        with open(at("deep/stray.txt"), "wb") as fh:
+            fh.write(b"stray\n")
+        try:
+            controls.build(tree, os.path.join(os.path.dirname(tree), "listed.zip"), names)
+        except controls.NotAsListed as exc:
+            done(r.FAIL, f"not packed: not in the list {exc.extra}; listed and not there {exc.gone}")
+        done(r.PASS, "the folder was packed")
+    elif CASE == "negative-controls-listed-when-packing-missing":
+        # The same for a listed file that is gone by the time the folder is packed.
+        os.unlink(at("plain.txt"))
+        try:
+            controls.build(tree, os.path.join(os.path.dirname(tree), "listed.zip"), names)
+        except controls.NotAsListed as exc:
+            done(r.FAIL, f"not packed: not in the list {exc.extra}; listed and not there {exc.gone}")
+        done(r.PASS, "the folder was packed")
+    elif CASE == "positive-controls-listed-one-use":
+        # The list may be something that can be read once only, as a generator is.
+        extra, gone = controls.not_as_listed(tree, iter(names))
+        if extra or gone:
+            done(r.FAIL, f"not in the list: {extra}; listed and not there: {gone}")
+        controls.build(tree, os.path.join(os.path.dirname(tree), "listed.zip"), iter(names))
+    elif CASE != "positive-controls-listed-agrees":
+        raise KeyError(CASE)
+    extra, gone = controls.not_as_listed(tree, names)
+    if extra or gone:
+        done(r.FAIL, f"not in the list: {extra}; listed and not there: {gone}")
+    done(r.PASS, f"the folder holds the {len(names)} listed paths and nothing else")
+
+
 def of_this_copy(tmp: str) -> None:
     """The real controls: what the selftest reads here survives packing and unpacking, byte for byte."""
     from harnesslib import selftest
@@ -250,6 +317,8 @@ def main() -> None:
             through_a_link(tmp)
         tree = make_tree(os.path.join(tmp, "tree"))
         good, copy = os.path.join(tmp, "good.zip"), os.path.join(tmp, "copy")
+        if "-controls-listed-" in CASE:
+            held_against_a_list(tree)
         if CASE == "negative-controls-list-link-outside":
             # The folder's own listing refuses it, before anything is packed: a comparison lists a folder too.
             os.symlink("/etc/hosts", os.path.join(tree, "hosts"))

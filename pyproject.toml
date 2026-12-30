@@ -1,10 +1,10 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=70.1"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "countersign"
-version = "0.1.1"
+version = "0.1.2"
 description = "A harness for AI coding agents: one model writes, another vendor's model countersigns, and the record keeps both."
 readme = "README.md"
 requires-python = ">=3.11"

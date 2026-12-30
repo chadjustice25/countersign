@@ -31,10 +31,11 @@ import hashlib
 import json
 import os
 import stat
+import subprocess
 import tempfile
 import unicodedata
 import zipfile
-from typing import BinaryIO, Dict, List, Set, Tuple, Union
+from typing import BinaryIO, Dict, Iterable, List, Optional, Set, Tuple, Union
 
 from harnesslib import strictjson
 
@@ -51,6 +52,17 @@ Entry = Dict[str, object]
 
 class Refused(Exception):
     """A folder that cannot be packed, or an archive that will not be unpacked."""
+
+
+class NotAsListed(Refused):
+    """A folder that does not hold exactly what the list given with it names."""
+
+    def __init__(self, extra: List[str], gone: List[str]):
+        alike = composed_alike(extra, gone)
+        super().__init__(f"{len(extra)} path(s) are not in the list ({', '.join(shown(p) for p in extra[:3])}) and "
+                         f"{len(gone)} listed path(s) are not there ({', '.join(shown(p) for p in gone[:3])})"
+                         + (f"; {alike} of them differ from a listed name only in how a letter is composed" if alike else ""))
+        self.extra, self.gone = extra, gone
 
 
 def usable_path(path: object) -> bool:
@@ -166,9 +178,76 @@ def entries_of(root: str) -> List[Entry]:
     return scan(root)[0]
 
 
-def build(root: str, out: str) -> Dict[str, object]:
-    """Pack the folder into an archive at `out`, replacing what is there. Returns the manifest."""
+def apart(paths: Iterable[str], listed: Iterable[str]) -> Tuple[List[str], List[str]]:
+    """The paths the list does not name, and the listed paths that are not among them, each sorted.
+
+    Names are compared as they are spelt. Git can track two names that differ only in how a letter is
+    composed, and a disk can give a name in another form than git lists it; to take such names for
+    one would let a tracked file go missing unseen, so a build from such a disk stops and says so.
+    """
+    there, wanted = set(paths), set(listed)
+    return sorted(there - wanted), sorted(wanted - there)
+
+
+def composed_alike(extra: Iterable[str], gone: Iterable[str]) -> int:
+    """How many of the paths that are not in the list are a listed path in another composition."""
+    wanted = {unicodedata.normalize("NFC", p) for p in gone}
+    return sum(1 for p in extra if unicodedata.normalize("NFC", p) in wanted)
+
+
+# A hook or a file-system monitor the person's settings name is not run to read a list.
+QUIET_GIT = ("-c", "core.hooksPath=" + os.devnull, "-c", "core.fsmonitor=false")
+
+
+def git_tracks(repo: str, folder: str) -> Optional[List[str]]:
+    """The files git tracks under repo/folder, by their path from there; with "" for the folder, all it
+    tracks. None when repo is no clone.
+
+    Asked of the checkout the folder lies in, whatever the environment says: every GIT_ variable is
+    left out, since under a git hook they name the caller's repository, and others change how a path
+    is matched or have git write a trace. Git is asked for all it tracks and the folder's files are
+    picked out here by their exact spelling, so no setting of git's decides what "in the folder"
+    means. Refused when git cannot be started or will not say: a clone's folder is packed only when
+    it can be held against what git tracks.
+    """
+    if not os.path.lexists(os.path.join(repo, ".git")):
+        return None
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith("GIT_")}
+    try:
+        p = subprocess.run(["git", "-C", repo, *QUIET_GIT, "ls-files", "-z"], env=env,
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    except OSError as exc:  # no git on the PATH, as in a slim container image
+        raise Refused(f"this is a clone and git cannot be started ({exc.strerror or exc}), so the build cannot tell what "
+                      f"belongs in {folder or 'the package'}/. Put git on the PATH, or build from a copy without .git")
+    if p.returncode != 0:  # a clone that belongs to somebody else, for one: a folder mounted into a container
+        said = (p.stderr.decode("utf-8", "replace").strip().splitlines() or [f"exit {p.returncode}"])[0]
+        raise Refused(f"git cannot say what it tracks in {folder}/ ({said[:200]}). Put that right, or build from a copy without .git")
+    names = [os.fsdecode(n) for n in p.stdout.split(b"\0") if n]
+    return [n[len(folder) + 1:] for n in names if n.startswith(folder + "/")] if folder else names
+
+
+def not_as_listed(root: str, listed: Iterable[str]) -> Tuple[List[str], List[str]]:
+    """The paths in the folder that the list does not name, and the listed paths the folder lacks.
+
+    The list says what belongs in the folder: for a clone, every file git tracks there. The folder is
+    held against the whole list. Asking git only for what was deleted is not enough: a sparse
+    checkout never wrote the files out, and git does not call them deleted.
+    """
+    return apart([str(e["path"]) for e in entries_of(root)], listed)
+
+
+def build(root: str, out: str, listed: Optional[Iterable[str]] = None) -> Dict[str, object]:
+    """Pack the folder into an archive at `out`, replacing what is there. Returns the manifest.
+
+    With a list of what belongs in the folder, the entries that are packed are held against it, and
+    nothing is written if they differ (`NotAsListed`): a look at the folder beforehand says nothing
+    of a file that came or went since.
+    """
     entries, blobs, _ = scan(root)
+    if listed is not None:
+        extra, gone = apart((str(e["path"]) for e in entries), listed)
+        if extra or gone:
+            raise NotAsListed(extra, gone)
     manifest: Dict[str, object] = {"format": FORMAT, "entries": entries}
     checked_entries(manifest)  # never write an archive that unpacking would refuse
     members = [(MANIFEST, json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode("ascii"))]
